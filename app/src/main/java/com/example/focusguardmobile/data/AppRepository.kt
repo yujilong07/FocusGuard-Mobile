@@ -3,16 +3,22 @@ package com.example.focusguardmobile.data
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ChangedPackages
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontVariation
+import com.example.focusguardmobile.data.local.AppDatabase
 import com.example.focusguardmobile.model.AppInfo.AppInfo
-
+import com.example.focusguardmobile.data.local.entity.PinnedAppEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 //class to access all apps in launcher
 
 class AppRepository(private val context: Context){
+    private val database = AppDatabase.getDatabase(context)
+    private val pinnedAppDao = database.pinnedAppDao()
     fun getInstalledApps(): List<AppInfo>{
         val packageManager = context.packageManager
         //creating request - searching for apps with icons
@@ -58,5 +64,23 @@ class AppRepository(private val context: Context){
             }
             context.startActivity(fallbackIntent)
         }
+    }
+
+    //all pinned apps in normal way to read
+    fun getPinnedAppsFlow(): Flow<List<AppInfo>> {
+        return pinnedAppDao.getPinnedApps().map(){pinnedEntities ->
+            //getting actual list of all installed apps
+            val allApps = getInstalledApps().associateBy{ it.packageName }
+            //for each closed package - find rigth AppInfo
+            pinnedEntities.mapNotNull { entity -> allApps[entity.packageName] }
+        }
+    }
+
+    suspend fun pinApp(packageName: String, orderIndex: Int = 0){
+        pinnedAppDao.pinApp(PinnedAppEntity(packageName,orderIndex))
+    }
+
+    suspend fun unpinApp(packageName: String){
+        pinnedAppDao.unpinApp(packageName)
     }
 }
