@@ -1,5 +1,6 @@
 package com.example.focusguardmobile.ui.screens
 
+import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,8 @@ fun MainPagerScreen (
     onSettingsClick: () -> Unit,
     onCameraClick: () -> Unit,
     onDialerClick: () -> Unit,
+    isDefaultLauncher: Boolean,
+    onSetDefaultLauncherClick: () -> Unit,
     modifier: Modifier = Modifier
 ){
     val pagerstate = rememberPagerState(
@@ -37,13 +40,19 @@ fun MainPagerScreen (
         pageCount = {3}
     )
 
+
+
     Column(
         modifier = modifier.fillMaxSize().
         padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         HorizontalPager(pagerstate,modifier = Modifier.weight(1f)) { page ->
             when (page) {
-                0 -> HomeScreen(onCameraClick, onDialerClick, modifier)
+                0 -> HomeScreen(onCameraClick = onCameraClick,
+                    onDialerClick = onDialerClick,
+                    isDefaultLauncher = isDefaultLauncher,
+                    onSetDefaultLauncherClick = onSetDefaultLauncherClick,
+                    modifier = modifier)
                 1 -> QuickAccessScreen(pinnedApps,recentApps,onAppCLick,onSettingsClick,modifier)
                 2 -> AppListScreen(apps,onAppCLick,modifier)
             }

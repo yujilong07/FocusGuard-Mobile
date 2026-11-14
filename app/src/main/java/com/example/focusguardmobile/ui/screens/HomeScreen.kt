@@ -24,6 +24,8 @@ import java.util.Locale
 fun HomeScreen(
     onCameraClick: () -> Unit,
     onDialerClick: () -> Unit,
+    isDefaultLauncher: Boolean = true,
+    onSetDefaultLauncherClick: () -> Unit = {},
     modifier: Modifier = Modifier)
 {
     val currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -50,6 +52,11 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.weight(1f))
 
+        if(!isDefaultLauncher){
+            TextButton(onClick = (onSetDefaultLauncherClick)) {
+                Text(text = "⚠\uFE0F Встановити FocusGuard за замовчуванням")
+            }
+        }
         //lower buttons: call and camera
 
         Row(

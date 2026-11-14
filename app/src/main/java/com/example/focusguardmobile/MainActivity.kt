@@ -10,21 +10,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import com.example.focusguardmobile.data.AppRepository
 import com.example.focusguardmobile.ui.screens.MainPagerScreen
 import com.example.focusguardmobile.ui.theme.FocusGuardMobileTheme
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.focusguardmobile.ui.viewmodel.LauncherViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: LauncherViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val repository = AppRepository(this)
-        val apps = repository.getInstalledApps()
-
-
         setContent {
             FocusGuardMobileTheme {
+                val apps by viewModel.apps.collectAsStateWithLifecycle()
+                val isDefaultLauncher by viewModel.isDefaultLauncher.collectAsStateWithLifecycle()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     MainPagerScreen(
                         apps = apps,
@@ -40,11 +44,17 @@ class MainActivity : ComponentActivity() {
                         onDialerClick = {
                             startActivity(Intent(Intent.ACTION_DIAL))
                         },
+                        isDefaultLauncher = isDefaultLauncher,
+                        onSetDefaultLauncherClick = { viewModel.openSetDefaultLauncherSettings() },
                         modifier = Modifier.padding(innerPadding)
-
                     )
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.checkDefaultLauncher()
     }
 }
