@@ -28,6 +28,7 @@ fun MainPagerScreen (
     pinnedApps: List<AppInfo>,
     recentApps: List<AppInfo>,
     onAppCLick: (AppInfo) -> Unit,
+    onAppLongClick: (AppInfo) -> Unit = {},
     onSettingsClick: () -> Unit,
     onCameraClick: () -> Unit,
     onDialerClick: () -> Unit,
@@ -48,13 +49,27 @@ fun MainPagerScreen (
     ) {
         HorizontalPager(pagerstate,modifier = Modifier.weight(1f)) { page ->
             when (page) {
-                0 -> HomeScreen(onCameraClick = onCameraClick,
+                0 -> HomeScreen(
+                    onCameraClick = onCameraClick,
                     onDialerClick = onDialerClick,
                     isDefaultLauncher = isDefaultLauncher,
                     onSetDefaultLauncherClick = onSetDefaultLauncherClick,
-                    modifier = modifier)
-                1 -> QuickAccessScreen(pinnedApps,recentApps,onAppCLick,onSettingsClick,modifier)
-                2 -> AppListScreen(apps,onAppCLick,modifier)
+                    modifier = modifier
+                )
+                1 -> QuickAccessScreen(
+                    pinnedApps = pinnedApps,
+                    recentApps = recentApps,
+                    onAppCLick = onAppCLick,
+                    onAppLongClick = onAppLongClick,
+                    onSettingsClick = onSettingsClick,
+                    modifier = modifier
+                )
+                2 -> AppListScreen(
+                    apps = apps,
+                    onAppClick = onAppCLick,
+                    onAppLongClick = onAppLongClick,
+                    modifier = modifier
+                )
             }
         }
 

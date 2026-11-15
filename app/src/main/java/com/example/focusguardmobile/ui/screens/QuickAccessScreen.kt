@@ -18,6 +18,7 @@ fun QuickAccessScreen (
     pinnedApps: List<AppInfo>,
     recentApps: List<AppInfo>,
     onAppCLick: (AppInfo) -> Unit,
+    onAppLongClick: (AppInfo) -> Unit = {},
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ){
@@ -36,7 +37,13 @@ fun QuickAccessScreen (
                 modifier= Modifier.padding(vertical = 12.dp)
             )
         } else {
-            pinnedApps.forEach { app -> AppItem(app=app, onClick={onAppCLick(app)})  }
+            pinnedApps.forEach { app ->
+                AppItem(
+                    app = app,
+                    onClick = { onAppCLick(app) },
+                    onLongClick = { onAppLongClick(app) }
+                )
+            }
         }
 
         //recent apps
@@ -50,7 +57,13 @@ fun QuickAccessScreen (
                 fontSize = 16.sp,
                 modifier = Modifier.padding(vertical = 12.dp))
         } else {
-            recentApps.forEach { app -> AppItem(app=app, onClick = {onAppCLick(app)})}
+            recentApps.forEach { app ->
+                AppItem(
+                    app = app,
+                    onClick = { onAppCLick(app) },
+                    onLongClick = { onAppLongClick(app) }
+                )
+            }
         }
 
         //spring - everything will be above and setiings lower:

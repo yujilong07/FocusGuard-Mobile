@@ -19,6 +19,7 @@ import com.example.focusguardmobile.ui.components.AppItem
 fun AppListScreen(
     apps: List<AppInfo>,
     onAppClick: (AppInfo) -> Unit,
+    onAppLongClick: (AppInfo) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -45,7 +46,8 @@ fun AppListScreen(
             ) { app ->
                 AppItem(
                     app = app,
-                    onClick = { onAppClick(app) }
+                    onClick = { onAppClick(app) },
+                    onLongClick = { onAppLongClick(app) }
                 )
             }
         }
