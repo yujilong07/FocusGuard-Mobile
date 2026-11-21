@@ -4,11 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.focusguardmobile.data.AppRepository
+import com.example.focusguardmobile.data.local.entity.RuleEntity
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,6 +33,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             initialValue = emptyList()
             )
 
+    val rules: StateFlow<List<RuleEntity>> = repository.getAllRules()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     fun checkDefaultLauncher(){
         _isDefaultLauncher.value = repository.isDefaultLauncher()
     }
@@ -46,6 +55,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun unpinApp(packageName: String){
         viewModelScope.launch(Dispatchers.IO){
             repository.unpinApp(packageName)
+        }
+    }
+
+    fun saveRule(rule: RuleEntity){
+        viewModelScope.launch(Dispatchers.IO){
+            repository.saveRule(rule)
+        }
+    }
+
+    fun deleteRule(packageName: String){
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.deleteRule(packageName)
         }
     }
 
