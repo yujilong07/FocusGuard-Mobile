@@ -10,8 +10,10 @@ import android.provider.Settings
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontVariation
 import com.example.focusguardmobile.data.local.AppDatabase
+import com.example.focusguardmobile.data.local.dao.RuleDao
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.data.local.entity.PinnedAppEntity
+import com.example.focusguardmobile.data.local.entity.RuleEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 //class to access all apps in launcher
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.map
 class AppRepository(private val context: Context){
     private val database = AppDatabase.getDatabase(context)
     private val pinnedAppDao = database.pinnedAppDao()
+    private val ruleDao = database.ruleDao()
     fun getInstalledApps(): List<AppInfo>{
         val packageManager = context.packageManager
         //creating request - searching for apps with icons
@@ -76,6 +79,8 @@ class AppRepository(private val context: Context){
         }
     }
 
+    fun getAllRules(): Flow<List<RuleEntity>> = ruleDao.getAllRules()
+
     suspend fun pinApp(packageName: String, orderIndex: Int = 0){
         pinnedAppDao.pinApp(PinnedAppEntity(packageName,orderIndex))
     }
@@ -83,4 +88,17 @@ class AppRepository(private val context: Context){
     suspend fun unpinApp(packageName: String){
         pinnedAppDao.unpinApp(packageName)
     }
+
+    suspend fun getRuleForPackage(packageName: String) : RuleEntity? {
+        return ruleDao.getRuleForPackage(packageName)
+    }
+
+    suspend fun deleteRule(packageName: String) {
+        ruleDao.deleteRule(packageName)
+    }
+
+    suspend fun saveRule(rule: RuleEntity) {
+        ruleDao.upsertRule(rule)
+    }
+
 }
