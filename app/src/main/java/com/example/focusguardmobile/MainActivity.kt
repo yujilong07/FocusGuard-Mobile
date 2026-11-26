@@ -23,14 +23,22 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.example.focusguardmobile.data.local.entity.RuleEntity
+import com.example.focusguardmobile.data.local.entity.RuleMode
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.ui.components.AppActionsBottomSheet
+import com.example.focusguardmobile.ui.components.AppPickerBottomSheet
 import com.example.focusguardmobile.ui.components.RuleConfigBottomSheet
+import com.example.focusguardmobile.ui.screens.BlockScreen
+import com.example.focusguardmobile.ui.screens.DelayScreen
 import com.example.focusguardmobile.ui.screens.RulesScreen
+import androidx.activity.SystemBarStyle
 
 enum class Screen {
     MAIN_PAGER,
-    RULES
+    RULES,
+    DELAY,
+    BLOCK
 }
 class MainActivity : ComponentActivity() {
 
@@ -38,7 +46,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // launcher is always dark -> light status/navigation bar icons
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
 
         setContent {
             FocusGuardMobileTheme {
@@ -46,9 +58,14 @@ class MainActivity : ComponentActivity() {
                 val isDefaultLauncher by viewModel.isDefaultLauncher.collectAsStateWithLifecycle()
                 val pinnedApps by viewModel.pinnedApps.collectAsStateWithLifecycle()
                 val rules by viewModel.rules.collectAsStateWithLifecycle()
+                val recentApps by viewModel.recentApps.collectAsStateWithLifecycle()
+                val restrictedPackages = remember(rules) { rules.map { it.packageName }.toSet() }
                 var appForRuleConfig by remember { mutableStateOf<AppInfo?>(null)}
                 val currentRuleForApp = rules.find { it.packageName == appForRuleConfig?.packageName}
+                var showAppPicker by remember { mutableStateOf(false) }
                 var currentScreen by remember { mutableStateOf(Screen.MAIN_PAGER) }
+                var interceptedApp by remember { mutableStateOf<AppInfo?>(null) }
+                var activeRule by remember { mutableStateOf<RuleEntity?>(null) }
 
                 BackHandler(enabled = currentScreen != Screen.MAIN_PAGER) {
                     currentScreen = Screen.MAIN_PAGER
@@ -63,9 +80,22 @@ class MainActivity : ComponentActivity() {
                             MainPagerScreen(
                                 apps = apps,
                                 pinnedApps = pinnedApps,
-                                recentApps = emptyList(),
+                                recentApps = recentApps,
+                                restrictedPackages = restrictedPackages,
                                 onAppCLick = { app ->
-                                    packageManager.getLaunchIntentForPackage(app.packageName)?.let(::startActivity)
+                                    val rule = rules.find { it.packageName == app.packageName }
+                                    if (rule == null) {
+                                        launchApp(app.packageName)
+                                    } else {
+                                        interceptedApp = app
+                                        activeRule = rule
+                                        when (rule.mode) {
+                                            RuleMode.DELAY -> currentScreen = Screen.DELAY
+                                            RuleMode.BLOCKED -> currentScreen = Screen.BLOCK
+                                            //skipped for now
+                                            RuleMode.REMINDER -> launchApp(app.packageName)
+                                        }
+                                    }
                                 },
                                 onAppLongClick = { app ->
                                     selectedAppForMenu = app
@@ -126,7 +156,7 @@ class MainActivity : ComponentActivity() {
                                 apps = apps,
                                 onBackClick = { currentScreen = Screen.MAIN_PAGER },
                                 onAddRuleClick = {
-                                    // діалог додавання правила
+                                    showAppPicker = true
                                 },
                                 onRuleClick = { rule ->
                                     val targetApp = apps.find { it.packageName == rule.packageName }
@@ -135,9 +165,44 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.padding(innerPadding)
                             )
                         }
+
+                        Screen.DELAY -> {
+                            interceptedApp?.let { targetApp ->
+                                DelayScreen(
+                                    app = targetApp,
+                                    totalSeconds = activeRule?.delaySeconds ?: 60,
+                                    onTimerFinished = {
+                                        currentScreen = Screen.MAIN_PAGER
+                                        launchApp(targetApp.packageName)
+                                    },
+                                    onCancel = {
+                                        currentScreen = Screen.MAIN_PAGER
+                                    },
+                                    modifier = Modifier.padding(innerPadding)
+                                )
+                            }
+                        }
+                        Screen.BLOCK -> {
+                            val targetApp = interceptedApp
+                            val rule = activeRule
+                            if (targetApp != null && rule != null){
+                                val replacementApp = apps.find {it.packageName == rule.replacementPackage}
+                                BlockScreen(
+                                    app = targetApp,
+                                    rule = rule,
+                                    replacementApp = replacementApp,
+                                    onOpenReplacement = {repApp ->
+                                        currentScreen = Screen.MAIN_PAGER
+                                        launchApp(repApp.packageName)
+                                    },
+                                    onBackHome = {currentScreen = Screen.MAIN_PAGER},
+                                    modifier = Modifier.padding(innerPadding)
+                                )
+                            }
+                        }
                     }
 
-                    // Шторка налаштування правила (працює поверх будь-якого екрана)
+                    // rules settings curtain
                     appForRuleConfig?.let { targetApp ->
                         RuleConfigBottomSheet(
                             app = targetApp,
@@ -151,9 +216,28 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+
+                    // add app sticker
+                    if (showAppPicker) {
+                        AppPickerBottomSheet(
+                            apps = apps,
+                            onDismiss = { showAppPicker = false },
+                            onAppSelected = { selectedApp ->
+                                showAppPicker = false
+                                appForRuleConfig = selectedApp
+                            }
+                        )
+                    }
                 }
             }
         }
+    }
+
+    // Single entry point for opening apps: records it in "recent" and starts it.
+    private fun launchApp(packageName: String) {
+        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        viewModel.recordAppLaunch(packageName)
+        startActivity(intent)
     }
 
     override fun onResume() {
