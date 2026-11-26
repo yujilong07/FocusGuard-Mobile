@@ -14,6 +14,7 @@ import com.example.focusguardmobile.data.local.dao.RuleDao
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.data.local.entity.PinnedAppEntity
 import com.example.focusguardmobile.data.local.entity.RuleEntity
+import com.example.focusguardmobile.data.local.entity.RecentAppEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 //class to access all apps in launcher
@@ -22,6 +23,7 @@ class AppRepository(private val context: Context){
     private val database = AppDatabase.getDatabase(context)
     private val pinnedAppDao = database.pinnedAppDao()
     private val ruleDao = database.ruleDao()
+    private val recentAppDao = database.recentAppDao()
     fun getInstalledApps(): List<AppInfo>{
         val packageManager = context.packageManager
         //creating request - searching for apps with icons
@@ -80,6 +82,18 @@ class AppRepository(private val context: Context){
     }
 
     fun getAllRules(): Flow<List<RuleEntity>> = ruleDao.getAllRules()
+
+    // Recently opened apps, newest first. Uninstalled apps are skipped.
+    fun getRecentAppsFlow(limit: Int = 5): Flow<List<AppInfo>> {
+        return recentAppDao.getRecentApps(limit).map { recentEntities ->
+            val allApps = getInstalledApps().associateBy { it.packageName }
+            recentEntities.mapNotNull { entity -> allApps[entity.packageName] }
+        }
+    }
+
+    suspend fun recordAppLaunch(packageName: String) {
+        recentAppDao.upsert(RecentAppEntity(packageName, System.currentTimeMillis()))
+    }
 
     suspend fun pinApp(packageName: String, orderIndex: Int = 0){
         pinnedAppDao.pinApp(PinnedAppEntity(packageName,orderIndex))
