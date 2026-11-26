@@ -40,6 +40,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             initialValue = emptyList()
         )
 
+    val recentApps: StateFlow<List<AppInfo>> = repository.getRecentAppsFlow()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    fun recordAppLaunch(packageName: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.recordAppLaunch(packageName)
+        }
+    }
+
     fun checkDefaultLauncher(){
         _isDefaultLauncher.value = repository.isDefaultLauncher()
     }

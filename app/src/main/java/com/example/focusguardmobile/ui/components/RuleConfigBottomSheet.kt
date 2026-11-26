@@ -73,17 +73,17 @@ fun RuleConfigBottomSheet(
                 FilterChip(
                     selected = selectedMode == RuleMode.DELAY,
                     onClick = { selectedMode = RuleMode.DELAY },
-                    label = { Text("очікування") }
+                    label = { Text("очікування", maxLines = 1, softWrap = false) }
                 )
                 FilterChip(
                     selected = selectedMode == RuleMode.BLOCKED,
                     onClick = { selectedMode = RuleMode.BLOCKED },
-                    label = { Text("Заблоковано") }
+                    label = { Text("блок", maxLines = 1, softWrap = false) }
                 )
                 FilterChip(
                     selected = selectedMode == RuleMode.REMINDER,
                     onClick = { selectedMode = RuleMode.REMINDER },
-                    label = { Text("Нагадати") }
+                    label = { Text("нагадати", maxLines = 1, softWrap = false) }
                 )
             }
 

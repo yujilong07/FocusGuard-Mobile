@@ -1,32 +1,49 @@
 package com.example.focusguardmobile.ui.screens
 
-import androidx.activity.result.ActivityResultLauncher
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.example.focusguardmobile.model.AppInfo.AppInfo
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.example.focusguardmobile.model.AppInfo.AppInfo
+import com.example.focusguardmobile.ui.theme.OutlineDark
+import com.example.focusguardmobile.ui.theme.TextPrimary
+
+private const val PAGE_HOME = 0
+private const val PAGE_COUNT = 3
 
 @Composable
-fun MainPagerScreen (
+fun MainPagerScreen(
     apps: List<AppInfo>,
     pinnedApps: List<AppInfo>,
     recentApps: List<AppInfo>,
+    restrictedPackages: Set<String>,
     onAppCLick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo) -> Unit = {},
     onSettingsClick: () -> Unit,
@@ -35,53 +52,115 @@ fun MainPagerScreen (
     isDefaultLauncher: Boolean,
     onSetDefaultLauncherClick: () -> Unit,
     modifier: Modifier = Modifier
-){
-    val pagerstate = rememberPagerState(
-        initialPage = 0,
-        pageCount = {3}
-    )
+) {
+    val pagerState = rememberPagerState(initialPage = PAGE_HOME, pageCount = { PAGE_COUNT })
 
-
-
-    Column(
-        modifier = modifier.fillMaxSize().
-        padding(horizontal = 24.dp, vertical = 16.dp)
-    ) {
-        HorizontalPager(pagerstate,modifier = Modifier.weight(1f)) { page ->
+    // `modifier` (system bar insets) is applied ONCE here — children get a fresh Modifier,
+    // otherwise the padding would be added twice.
+    Column(modifier = modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f)
+        ) { page ->
+            val pageModifier = Modifier.padding(horizontal = 24.dp)
             when (page) {
                 0 -> HomeScreen(
-                    onCameraClick = onCameraClick,
-                    onDialerClick = onDialerClick,
                     isDefaultLauncher = isDefaultLauncher,
                     onSetDefaultLauncherClick = onSetDefaultLauncherClick,
-                    modifier = modifier
+                    modifier = pageModifier
                 )
                 1 -> QuickAccessScreen(
                     pinnedApps = pinnedApps,
                     recentApps = recentApps,
+                    restrictedPackages = restrictedPackages,
                     onAppCLick = onAppCLick,
                     onAppLongClick = onAppLongClick,
-                    onSettingsClick = onSettingsClick,
-                    modifier = modifier
+                    modifier = pageModifier
                 )
                 2 -> AppListScreen(
                     apps = apps,
+                    restrictedPackages = restrictedPackages,
                     onAppClick = onAppCLick,
                     onAppLongClick = onAppLongClick,
-                    modifier = modifier
+                    modifier = pageModifier
                 )
             }
         }
 
-        //bottom 3 dots
-        Row(horizontalArrangement = Arrangement.Center) {
-            repeat(3) { index ->
-                if (pagerstate.currentPage == index) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(color = Color.LightGray))
-                } else {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(color = Color.DarkGray))
-                }
+        BottomBar(
+            pagerState = pagerState,
+            onDialerClick = onDialerClick,
+            onCameraClick = onCameraClick,
+            onSettingsClick = onSettingsClick
+        )
+    }
+}
+
+/** [left action] ——— • • • ——— [right action], reachable with thumbs. */
+@Composable
+private fun BottomBar(
+    pagerState: PagerState,
+    onDialerClick: () -> Unit,
+    onCameraClick: () -> Unit,
+    onSettingsClick: () -> Unit
+) {
+    val isHome = pagerState.currentPage == PAGE_HOME
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // weight(1f) on both sides keeps the dots exactly centred
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Crossfade(targetState = isHome, label = "leftAction") { home ->
+                if (home) BarIcon(Icons.Outlined.Call, "Дзвінки", onDialerClick)
+                else Box(Modifier.size(56.dp)) // empty slot keeps the height stable
             }
+        }
+
+        PageIndicator(pagerState)
+
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Crossfade(targetState = isHome, label = "rightAction") { home ->
+                if (home) BarIcon(Icons.Outlined.CameraAlt, "Камера", onCameraClick)
+                else BarIcon(Icons.Outlined.Settings, "Налаштування", onSettingsClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(56.dp)) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = TextPrimary,
+            modifier = Modifier.size(26.dp)
+        )
+    }
+}
+
+/** Active page is a short pill, others are small dots. */
+@Composable
+private fun PageIndicator(pagerState: PagerState) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(pagerState.pageCount) { index ->
+            val selected = pagerState.currentPage == index
+            val width by animateDpAsState(if (selected) 18.dp else 6.dp, label = "dotWidth")
+            val color by animateColorAsState(if (selected) TextPrimary else OutlineDark, label = "dotColor")
+            Box(
+                modifier = Modifier
+                    .height(6.dp)
+                    .width(width)
+                    .clip(CircleShape)
+                    .background(color)
+            )
         }
     }
 }
