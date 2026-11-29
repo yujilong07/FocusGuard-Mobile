@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.focusguardmobile.ui.components.ClockBatteryRing
+import com.example.focusguardmobile.ui.components.appear
 import com.example.focusguardmobile.ui.theme.AccentGreen
 import com.example.focusguardmobile.ui.theme.OutlineDark
 import com.example.focusguardmobile.ui.theme.TextPrimary
@@ -38,7 +39,7 @@ fun HomeScreen(
     ) {
         Spacer(modifier = Modifier.height(40.dp))
 
-        ClockBatteryRing()
+        ClockBatteryRing(modifier = Modifier.appear(index = 0))
 
         Spacer(modifier = Modifier.weight(1f))
 
@@ -47,9 +48,10 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MetricCard(value = "—", caption = "екранний\nчас", modifier = Modifier.weight(1f))
-            MetricCard(value = "—", caption = "відмов\nсьогодні", valueColor = AccentGreen, modifier = Modifier.weight(1f))
-            MetricCard(value = "—", caption = "днів\nбез соцмереж", modifier = Modifier.weight(1f))
+            // cards appear one after another, left to right
+            MetricCard(value = "—", caption = "екранний\nчас", modifier = Modifier.weight(1f).appear(index = 2))
+            MetricCard(value = "—", caption = "відмов\nсьогодні", valueColor = AccentGreen, modifier = Modifier.weight(1f).appear(index = 3))
+            MetricCard(value = "—", caption = "днів\nбез соцмереж", modifier = Modifier.weight(1f).appear(index = 4))
         }
 
         Spacer(modifier = Modifier.weight(1f))

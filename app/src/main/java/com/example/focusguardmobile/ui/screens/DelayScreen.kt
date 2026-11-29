@@ -1,6 +1,13 @@
 package com.example.focusguardmobile.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,9 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,12 +27,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.focusguardmobile.model.AppInfo.AppInfo
+import com.example.focusguardmobile.ui.components.appear
+import com.example.focusguardmobile.ui.theme.AccentGreen
+import com.example.focusguardmobile.ui.theme.OutlineDark
+import com.example.focusguardmobile.ui.theme.TextPrimary
+import com.example.focusguardmobile.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -54,7 +69,20 @@ fun DelayScreen(
     val minutes = secondsLeft / 60
     val seconds = secondsLeft % 60
     val formattedTime = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
-    val progress = (totalSeconds - secondsLeft).toFloat() / totalSeconds.coerceAtLeast(1)
+    val targetProgress = (totalSeconds - secondsLeft).toFloat() / totalSeconds.coerceAtLeast(1)
+
+    // The value jumps once per second; animating it makes the ring move smoothly in between
+    val progress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(durationMillis = 1000, easing = LinearEasing),
+        label = "delayProgress"
+    )
+
+    // On enter the grey track "draws itself" around the timer once
+    val trackSweep = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        trackSweep.animateTo(360f, tween(durationMillis = 800, easing = FastOutSlowInEasing))
+    }
 
     Column(
         modifier = modifier
@@ -62,53 +90,81 @@ fun DelayScreen(
             .padding(horizontal = 32.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. Верх: назва застосунку акуратно по центру
+        // 1. Top: app name
         Text(
             text = app.label,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Normal,
-            color = Color(0xFFAAAAAA),
-            modifier = Modifier.padding(top = 16.dp)
-        )
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // 2. Центр: великий мінімалістичний таймер і прогрес-бар
-        Text(
-            text = formattedTime,
-            fontSize = 72.sp,
-            fontWeight = FontWeight.Light,
-            letterSpacing = 2.sp,
-            color = Color.White
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Акуратна смужка прогресу по центру з фіксованою шириною (як у макеті)
-        LinearProgressIndicator(
-            progress = { progress },
+            fontSize = 20.sp,
+            color = TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .width(200.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp)),
-            color = Color(0xFF2EE6A6), // Приємний мінімалістичний зелений з макета
-            trackColor = Color(0xFF222222)
+                .padding(top = 24.dp)
+                .appear(index = 0)
         )
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // 3. Низ: акуратна кнопка "Повернутись" у рамці
+        // 2. Centre: progress ring with the remaining time inside
+        Box(
+            modifier = Modifier
+                .size(260.dp)
+                .appear(index = 1),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokePx = 3.dp.toPx()
+                val inset = strokePx / 2
+                val arcSize = Size(size.width - strokePx, size.height - strokePx)
+
+                // track
+                drawArc(
+                    color = OutlineDark,
+                    startAngle = -90f,
+                    sweepAngle = trackSweep.value,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokePx)
+                )
+                // progress, starting at 12 o'clock
+                drawArc(
+                    color = AccentGreen,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+
+            Text(
+                text = formattedTime,
+                // "tnum" = equal-width digits, so the time doesn't jiggle every second
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                fontSize = 60.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 2.sp,
+                color = TextPrimary
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // 3. Bottom: quiet "Повернутись" button
         OutlinedButton(
             onClick = onCancel,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(1.dp, OutlineDark),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(56.dp)
+                .appear(index = 3)
         ) {
             Text(
                 text = "Повернутись",
                 fontSize = 16.sp,
-                color = Color(0xFFCCCCCC)
+                color = TextSecondary
             )
         }
     }
