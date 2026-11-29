@@ -33,12 +33,46 @@ import com.example.focusguardmobile.ui.screens.BlockScreen
 import com.example.focusguardmobile.ui.screens.DelayScreen
 import com.example.focusguardmobile.ui.screens.RulesScreen
 import androidx.activity.SystemBarStyle
+import com.example.focusguardmobile.data.local.entity.AccessState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 
 enum class Screen {
     MAIN_PAGER,
     RULES,
     DELAY,
     BLOCK
+}
+
+// How the app moves between screens:
+// - Rules slide in from the right like a settings page and slide back out;
+// - Delay/Block "rise" out of the launcher (fade + slight zoom), as a pause before the app;
+// - returning to the launcher softly zooms the old screen away.
+private fun AnimatedContentTransitionScope<Screen>.screenTransition(): ContentTransform = when {
+    targetState == Screen.RULES ->
+        (slideInHorizontally(tween(350)) { it / 3 } + fadeIn(tween(350))) togetherWith
+            fadeOut(tween(200))
+
+    initialState == Screen.RULES ->
+        fadeIn(tween(300)) togetherWith
+            (slideOutHorizontally(tween(300)) { it / 3 } + fadeOut(tween(250)))
+
+    targetState == Screen.DELAY || targetState == Screen.BLOCK ->
+        (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.92f)) togetherWith
+            fadeOut(tween(200))
+
+    else ->
+        fadeIn(tween(350)) togetherWith
+            (fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 1.05f))
 }
 class MainActivity : ComponentActivity() {
 
@@ -67,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 var interceptedApp by remember { mutableStateOf<AppInfo?>(null) }
                 var activeRule by remember { mutableStateOf<RuleEntity?>(null) }
 
+
                 BackHandler(enabled = currentScreen != Screen.MAIN_PAGER) {
                     currentScreen = Screen.MAIN_PAGER
                 }
@@ -75,7 +110,14 @@ class MainActivity : ComponentActivity() {
                 var selectedAppForMenu by remember { mutableStateOf<AppInfo?>(null) }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    when (currentScreen) {
+                    // AnimatedContent keeps the old screen alive for a moment and animates it out.
+                    // Inside, use `screen` (the screen being drawn), not `currentScreen`.
+                    AnimatedContent(
+                        targetState = currentScreen,
+                        transitionSpec = { screenTransition() },
+                        label = "screens"
+                    ) { screen ->
+                    when (screen) {
                         Screen.MAIN_PAGER -> {
                             MainPagerScreen(
                                 apps = apps,
@@ -87,13 +129,18 @@ class MainActivity : ComponentActivity() {
                                     if (rule == null) {
                                         launchApp(app.packageName)
                                     } else {
+                                        logEvent(app, rule, AccessState.ATTEMPTED)
                                         interceptedApp = app
                                         activeRule = rule
                                         when (rule.mode) {
                                             RuleMode.DELAY -> currentScreen = Screen.DELAY
                                             RuleMode.BLOCKED -> currentScreen = Screen.BLOCK
                                             //skipped for now
-                                            RuleMode.REMINDER -> launchApp(app.packageName)
+                                            RuleMode.REMINDER -> {
+                                                logEvent(app, rule, AccessState.OPENED)
+                                                launchApp(app.packageName)
+                                            }
+
                                         }
                                     }
                                 },
@@ -167,16 +214,27 @@ class MainActivity : ComponentActivity() {
                         }
 
                         Screen.DELAY -> {
-                            interceptedApp?.let { targetApp ->
+                            // same null-check pattern as in Screen.BLOCK below
+                            val targetApp = interceptedApp
+                            val rule = activeRule
+                            if (targetApp != null && rule != null) {
                                 DelayScreen(
                                     app = targetApp,
-                                    totalSeconds = activeRule?.delaySeconds ?: 60,
+                                    totalSeconds = rule.delaySeconds,
+                                    // Guards: while the screen is animating out it is still alive,
+                                    // so a second tap / back / timer tick must not log twice.
                                     onTimerFinished = {
-                                        currentScreen = Screen.MAIN_PAGER
-                                        launchApp(targetApp.packageName)
+                                        if (currentScreen == Screen.DELAY) {
+                                            logEvent(targetApp, rule, AccessState.OPENED)
+                                            currentScreen = Screen.MAIN_PAGER
+                                            launchApp(targetApp.packageName)
+                                        }
                                     },
                                     onCancel = {
-                                        currentScreen = Screen.MAIN_PAGER
+                                        if (currentScreen == Screen.DELAY) {
+                                            logEvent(targetApp, rule, AccessState.DECLINED_ON_DELAY)
+                                            currentScreen = Screen.MAIN_PAGER
+                                        }
                                     },
                                     modifier = Modifier.padding(innerPadding)
                                 )
@@ -192,15 +250,24 @@ class MainActivity : ComponentActivity() {
                                     rule = rule,
                                     replacementApp = replacementApp,
                                     onOpenReplacement = {repApp ->
-                                        currentScreen = Screen.MAIN_PAGER
-                                        launchApp(repApp.packageName)
+                                        if (currentScreen == Screen.BLOCK) {
+                                            logEvent(targetApp, rule, AccessState.REPLACEMENT_OPENED, replacementPackage = repApp.packageName)
+                                            currentScreen = Screen.MAIN_PAGER
+                                            launchApp(repApp.packageName)
+                                        }
                                     },
-                                    onBackHome = {currentScreen = Screen.MAIN_PAGER},
+                                    onBackHome = {
+                                        if (currentScreen == Screen.BLOCK) {
+                                            logEvent(targetApp, rule, AccessState.DECLINED_ON_BLOCK)
+                                            currentScreen = Screen.MAIN_PAGER
+                                        }
+                                    },
                                     modifier = Modifier.padding(innerPadding)
                                 )
                             }
                         }
                     }
+                    } // AnimatedContent
 
                     // rules settings curtain
                     appForRuleConfig?.let { targetApp ->
@@ -243,5 +310,22 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.checkDefaultLauncher()
+    }
+
+    // Writes one row to the access journal. Mode and delay are taken from the rule as a snapshot.
+    private fun logEvent(
+        app: AppInfo,
+        rule: RuleEntity,
+        state: AccessState,
+        replacementPackage: String? = null
+    ) {
+        viewModel.writeEvent(
+            packageName = app.packageName,
+            typeOfState = state,
+            ruleMode = rule.mode,
+            // delay length only makes sense for DELAY rules; for others it stays null
+            delaySeconds = if (rule.mode == RuleMode.DELAY) rule.delaySeconds else null,
+            replacementPackage = replacementPackage
+        )
     }
 }

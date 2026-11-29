@@ -11,12 +11,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontVariation
 import com.example.focusguardmobile.data.local.AppDatabase
 import com.example.focusguardmobile.data.local.dao.RuleDao
+import com.example.focusguardmobile.data.local.entity.AccessEvent
+import com.example.focusguardmobile.data.local.entity.AccessState
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.data.local.entity.PinnedAppEntity
 import com.example.focusguardmobile.data.local.entity.RuleEntity
 import com.example.focusguardmobile.data.local.entity.RecentAppEntity
+import com.example.focusguardmobile.data.local.entity.RuleMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
+
 //class to access all apps in launcher
 
 class AppRepository(private val context: Context){
@@ -24,6 +29,7 @@ class AppRepository(private val context: Context){
     private val pinnedAppDao = database.pinnedAppDao()
     private val ruleDao = database.ruleDao()
     private val recentAppDao = database.recentAppDao()
+    private val accessEventDao = database.accessEventDao()
     fun getInstalledApps(): List<AppInfo>{
         val packageManager = context.packageManager
         //creating request - searching for apps with icons
@@ -113,6 +119,27 @@ class AppRepository(private val context: Context){
 
     suspend fun saveRule(rule: RuleEntity) {
         ruleDao.upsertRule(rule)
+    }
+
+    suspend fun saveAccessEvent(
+        packageName: String,
+        typeOfState: AccessState,
+        ruleMode: RuleMode,
+        delaySeconds: Int? = null,
+        waitedSeconds: Int? = null,
+        replacementPackage: String? = null){
+        val accEvent = AccessEvent(
+            id = UUID.randomUUID().toString(),
+            packageName = packageName,
+            time = System.currentTimeMillis(),
+            typeOfState = typeOfState,
+            ruleMode = ruleMode,
+            delaySeconds = delaySeconds,
+            waitedSeconds = waitedSeconds,
+            replacementPackage = replacementPackage
+            // isSent is omitted -> default false from the Entity
+        )
+        accessEventDao.insertAccessEvent(accEvent)
     }
 
 }
