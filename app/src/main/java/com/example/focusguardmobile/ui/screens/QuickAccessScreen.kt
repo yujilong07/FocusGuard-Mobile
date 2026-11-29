@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.ui.components.AppItem
+import com.example.focusguardmobile.ui.components.appear
 import com.example.focusguardmobile.ui.theme.TextSecondary
 
 @Composable
@@ -36,12 +37,13 @@ fun QuickAccessScreen(
         if (pinnedApps.isEmpty()) {
             EmptyHint("Утримуйте застосунок у списку, щоб закріпити його тут")
         } else {
-            pinnedApps.forEach { app ->
+            pinnedApps.forEachIndexed { i, app ->
                 AppItem(
                     app = app,
                     isRestricted = app.packageName in restrictedPackages,
                     onClick = { onAppCLick(app) },
-                    onLongClick = { onAppLongClick(app) }
+                    onLongClick = { onAppLongClick(app) },
+                    modifier = Modifier.appear(index = i)
                 )
             }
         }
@@ -52,12 +54,14 @@ fun QuickAccessScreen(
         if (recentApps.isEmpty()) {
             EmptyHint("Тут з'являться застосунки, які ви відкривали")
         } else {
-            recentApps.forEach { app ->
+            recentApps.forEachIndexed { i, app ->
                 AppItem(
                     app = app,
                     isRestricted = app.packageName in restrictedPackages,
                     onClick = { onAppCLick(app) },
-                    onLongClick = { onAppLongClick(app) }
+                    onLongClick = { onAppLongClick(app) },
+                    // continue the stagger after the pinned section
+                    modifier = Modifier.appear(index = pinnedApps.size + i)
                 )
             }
         }

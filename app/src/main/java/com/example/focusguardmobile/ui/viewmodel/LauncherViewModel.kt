@@ -4,7 +4,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.focusguardmobile.data.AppRepository
+import com.example.focusguardmobile.data.local.entity.AccessEvent
+import com.example.focusguardmobile.data.local.entity.AccessState
 import com.example.focusguardmobile.data.local.entity.RuleEntity
+import com.example.focusguardmobile.data.local.entity.RuleMode
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +42,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+
 
     val recentApps: StateFlow<List<AppInfo>> = repository.getRecentAppsFlow()
         .stateIn(
@@ -83,14 +88,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun writeEvent(packageName: String,
+                   typeOfState: AccessState,
+                   ruleMode: RuleMode,
+                   delaySeconds: Int? = null,
+                   waitedSeconds: Int? = null,
+                   replacementPackage: String? = null){
+        viewModelScope.launch(Dispatchers.IO){
+            repository.saveAccessEvent(packageName = packageName,
+                typeOfState = typeOfState,
+                ruleMode = ruleMode,
+                delaySeconds = delaySeconds,
+                waitedSeconds = waitedSeconds,
+                replacementPackage = replacementPackage)
+        }
+    }
+
     init {
     loadApps()
     checkDefaultLauncher()
     }
 
-    private fun loadApps(
-
-    ){
+    private fun loadApps(){
         viewModelScope.launch(Dispatchers.IO){
             _apps.value = repository.getInstalledApps()
         }

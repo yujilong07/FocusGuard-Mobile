@@ -29,7 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlin.math.absoluteValue
 import androidx.compose.ui.unit.dp
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.ui.theme.OutlineDark
@@ -62,7 +64,20 @@ fun MainPagerScreen(
             state = pagerState,
             modifier = Modifier.weight(1f)
         ) { page ->
-            val pageModifier = Modifier.padding(horizontal = 24.dp)
+            val pageModifier = Modifier
+                .graphicsLayer {
+                    // 0 = page is centred, 1 = page is a full screen away.
+                    // Read inside graphicsLayer -> runs every frame of the swipe without recomposition.
+                    val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                        .absoluteValue
+                        .coerceIn(0f, 1f)
+                    // pages slightly shrink and dim as they slide away -> sense of depth
+                    val scale = 1f - 0.08f * offset
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - 0.6f * offset
+                }
+                .padding(horizontal = 24.dp)
             when (page) {
                 0 -> HomeScreen(
                     isDefaultLauncher = isDefaultLauncher,

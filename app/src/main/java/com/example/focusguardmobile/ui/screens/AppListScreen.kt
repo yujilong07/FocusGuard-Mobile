@@ -1,5 +1,10 @@
 package com.example.focusguardmobile.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,7 +79,11 @@ fun AppListScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        if (filteredApps.isEmpty() && searchQuery.isNotBlank()) {
+        AnimatedVisibility(
+            visible = filteredApps.isEmpty() && searchQuery.isNotBlank(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
             Text(
                 text = "Нічого не знайдено",
                 fontSize = 15.sp,
@@ -92,7 +101,9 @@ fun AppListScreen(
                     app = app,
                     isRestricted = app.packageName in restrictedPackages,
                     onClick = { onAppClick(app) },
-                    onLongClick = { onAppLongClick(app) }
+                    onLongClick = { onAppLongClick(app) },
+                    // while searching, items fade out/in and the rest slide into place
+                    modifier = Modifier.animateItem()
                 )
             }
         }
