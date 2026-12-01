@@ -101,7 +101,6 @@ class MainActivity : ComponentActivity() {
                 var interceptedApp by remember { mutableStateOf<AppInfo?>(null) }
                 var activeRule by remember { mutableStateOf<RuleEntity?>(null) }
 
-
                 BackHandler(enabled = currentScreen != Screen.MAIN_PAGER) {
                     currentScreen = Screen.MAIN_PAGER
                 }
@@ -133,7 +132,10 @@ class MainActivity : ComponentActivity() {
                                         interceptedApp = app
                                         activeRule = rule
                                         when (rule.mode) {
-                                            RuleMode.DELAY -> currentScreen = Screen.DELAY
+                                            RuleMode.DELAY -> {
+                                                viewModel.startDelayTime()
+                                                currentScreen = Screen.DELAY
+                                            }
                                             RuleMode.BLOCKED -> currentScreen = Screen.BLOCK
                                             //skipped for now
                                             RuleMode.REMINDER -> {
@@ -225,16 +227,23 @@ class MainActivity : ComponentActivity() {
                                     // so a second tap / back / timer tick must not log twice.
                                     onTimerFinished = {
                                         if (currentScreen == Screen.DELAY) {
-                                            logEvent(targetApp, rule, AccessState.OPENED)
+                                            val timePassed = (viewModel.passedDelayTime() / 1000).toInt()
+                                            logEvent(targetApp, rule, AccessState.OPENED, waitedSeconds = timePassed)
+                                            viewModel.finishDelay()
                                             currentScreen = Screen.MAIN_PAGER
                                             launchApp(targetApp.packageName)
                                         }
                                     },
                                     onCancel = {
                                         if (currentScreen == Screen.DELAY) {
-                                            logEvent(targetApp, rule, AccessState.DECLINED_ON_DELAY)
+                                            val timePassed = (viewModel.passedDelayTime() / 1000).toInt()
+                                            logEvent(targetApp, rule, AccessState.DECLINED_ON_DELAY,waitedSeconds = timePassed)
+                                            viewModel.finishDelay()
                                             currentScreen = Screen.MAIN_PAGER
                                         }
+                                    },
+                                    elapsedMillis = {
+                                        viewModel.passedDelayTime()
                                     },
                                     modifier = Modifier.padding(innerPadding)
                                 )
@@ -317,7 +326,8 @@ class MainActivity : ComponentActivity() {
         app: AppInfo,
         rule: RuleEntity,
         state: AccessState,
-        replacementPackage: String? = null
+        replacementPackage: String? = null,
+        waitedSeconds: Int? = null
     ) {
         viewModel.writeEvent(
             packageName = app.packageName,
@@ -325,7 +335,8 @@ class MainActivity : ComponentActivity() {
             ruleMode = rule.mode,
             // delay length only makes sense for DELAY rules; for others it stays null
             delaySeconds = if (rule.mode == RuleMode.DELAY) rule.delaySeconds else null,
-            replacementPackage = replacementPackage
+            replacementPackage = replacementPackage,
+            waitedSeconds = waitedSeconds
         )
     }
 }

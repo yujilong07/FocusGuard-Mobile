@@ -50,18 +50,24 @@ fun DelayScreen(
     app: AppInfo,
     totalSeconds: Int,
     onTimerFinished: () -> Unit,
+    elapsedMillis: () -> Long,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Системний жест "Назад" = відмова
     BackHandler { onCancel() }
 
-    var secondsLeft by remember { mutableIntStateOf(totalSeconds) }
+    var secondsLeft  by remember { mutableIntStateOf(totalSeconds) }
 
     LaunchedEffect(Unit) {
-        while (secondsLeft > 0) {
-            delay(1000L)
-            secondsLeft--
+        val totalMillis = totalSeconds * 1000L
+
+        while (true) {
+            val leftMillis = totalMillis - elapsedMillis()
+            secondsLeft = ((leftMillis + 999) / 1000).toInt().coerceAtLeast(0)
+
+            if (secondsLeft == 0) break
+            delay(250L)
         }
         onTimerFinished()
     }

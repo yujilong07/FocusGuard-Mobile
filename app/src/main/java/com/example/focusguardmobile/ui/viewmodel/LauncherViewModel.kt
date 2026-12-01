@@ -1,6 +1,7 @@
 package com.example.focusguardmobile.ui.viewmodel
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.focusguardmobile.data.AppRepository
@@ -27,7 +28,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val _isDefaultLauncher = MutableStateFlow(false)
     val isDefaultLauncher: StateFlow<Boolean> = _isDefaultLauncher.asStateFlow()
-
+    private var startTimeOfDelay: Long? = null
     val pinnedApps: StateFlow<List<AppInfo>> = repository
         .getPinnedAppsFlow().
         stateIn(  //statein listens to db while screen is active, when not - it stops to safe battery
@@ -56,6 +57,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             repository.recordAppLaunch(packageName)
         }
+    }
+
+    fun startDelayTime() {
+        startTimeOfDelay = SystemClock.elapsedRealtime()
+    }
+
+    fun passedDelayTime() : Long{
+        val start = startTimeOfDelay ?: return 0L
+        return SystemClock.elapsedRealtime() - start
+    }
+
+    fun finishDelay(){
+        startTimeOfDelay = null
     }
 
     fun checkDefaultLauncher(){
@@ -93,14 +107,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                    ruleMode: RuleMode,
                    delaySeconds: Int? = null,
                    waitedSeconds: Int? = null,
-                   replacementPackage: String? = null){
+                   replacementPackage: String? = null,){
         viewModelScope.launch(Dispatchers.IO){
             repository.saveAccessEvent(packageName = packageName,
                 typeOfState = typeOfState,
                 ruleMode = ruleMode,
                 delaySeconds = delaySeconds,
                 waitedSeconds = waitedSeconds,
-                replacementPackage = replacementPackage)
+                replacementPackage = replacementPackage,
+            )
         }
     }
 
