@@ -109,6 +109,9 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
 
+    // false only until the first onStart of this Activity object (see LauncherViewModel.onLauncherStarted)
+    private var startedBefore = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // launcher is always dark -> light status/navigation bar icons
@@ -150,6 +153,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Every return to the launcher (from an app, Home, unlocking the screen) lands on the clock.
+    // onStart runs before the window is visible, so the user never sees the old screen.
+    override fun onStart() {
+        super.onStart()
+        viewModel.onLauncherStarted(firstStartOfActivity = !startedBefore)
+        startedBefore = true
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.onResume()
@@ -157,6 +168,22 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun LauncherRoot() {
+        val resetToken by viewModel.resetToken.collectAsStateWithLifecycle()
+
+        val context = LocalContext.current
+        LaunchedEffect(Unit) {
+            viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        }
+
+        // A new key throws away the whole UI state below it: back stack, pager position, open sheets,
+        // running animations. The screen is rebuilt clean on the clock page: stable on every return.
+        key(resetToken) {
+            LauncherContent()
+        }
+    }
+
+    @Composable
+    private fun LauncherContent() {
         val apps by viewModel.apps.collectAsStateWithLifecycle()
         val allApps by viewModel.allApps.collectAsStateWithLifecycle()
         val isDefaultLauncher by viewModel.isDefaultLauncher.collectAsStateWithLifecycle()
@@ -177,11 +204,6 @@ class MainActivity : ComponentActivity() {
         val lastDigest by viewModel.lastDigest.collectAsStateWithLifecycle()
 
         val restrictedPackages = remember(rules) { rules.map { it.packageName }.toSet() }
-
-        val context = LocalContext.current
-        LaunchedEffect(Unit) {
-            viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
-        }
 
         val startScreen = if (viewModel.onboardingDone) Screen.MAIN_PAGER else Screen.PERMISSIONS
         var backStack by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(listOf(startScreen)) }
@@ -208,9 +230,18 @@ class MainActivity : ComponentActivity() {
         var ruleConfigPackage by rememberSaveable { mutableStateOf<String?>(null) }
         var showAppPicker by rememberSaveable { mutableStateOf(false) }
 
-        BackHandler(enabled = currentScreen != Screen.MAIN_PAGER && interception == null) {
-            if (currentScreen == Screen.PERMISSIONS) finishOnboardingIfNeeded()
-            goBack()
+        // A launcher never closes itself. Without this, Back on the main screen "minimised" the app
+        // with the system animation and Android immediately showed it again as the home screen.
+        // (Waiting / block screens have their own BackHandler = refusal.)
+        BackHandler(enabled = interception == null) {
+            when (currentScreen) {
+                Screen.MAIN_PAGER -> viewModel.onBackOnMainScreen()
+                Screen.PERMISSIONS -> {
+                    finishOnboardingIfNeeded()
+                    goBack()
+                }
+                else -> goBack()
+            }
         }
 
         val destination: Destination = interception?.let { Destination.Intercepted(it) }
@@ -240,7 +271,10 @@ class MainActivity : ComponentActivity() {
                             onCameraClick = { startSafely(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
                             onDialerClick = { startSafely(Intent(Intent.ACTION_DIAL)) },
                             isDefaultLauncher = isDefaultLauncher,
-                            onSetDefaultLauncherClick = { viewModel.openSetDefaultLauncherSettings() },
+                            onSetDefaultLauncherClick = {
+                                viewModel.expectReturn()
+                                viewModel.openSetDefaultLauncherSettings()
+                            },
                             todayStats = todayStats,
                             onStatsClick = { navigate(Screen.REPORT) },
                             homeToken = homeToken,
@@ -290,7 +324,7 @@ class MainActivity : ComponentActivity() {
                             onToggleHour = viewModel::toggleDigestHour,
                             onDeliverNow = viewModel::deliverDigestNow,
                             onOpenApp = viewModel::onAppRequested,
-                            onOpenNotificationAccess = { viewModel.permissionActions.openNotificationAccessSettings() },
+                            onOpenNotificationAccess = returning { viewModel.permissionActions.openNotificationAccessSettings() },
                             onBack = ::goBack,
                             modifier = padded
                         )
@@ -307,12 +341,13 @@ class MainActivity : ComponentActivity() {
                             PermissionsScreen(
                                 state = permissionState,
                                 isOnboarding = !viewModel.onboardingDone,
+                                // after granting, the user comes back to this list, not to the clock
                                 actions = PermissionActions(
-                                    openDefaultLauncher = actions::openDefaultLauncherSettings,
-                                    openAccessibility = actions::openAccessibilitySettings,
-                                    openUsageAccess = actions::openUsageAccessSettings,
-                                    openNotificationAccess = actions::openNotificationAccessSettings,
-                                    openAppDetails = actions::openAppDetails
+                                    openDefaultLauncher = returning(actions::openDefaultLauncherSettings),
+                                    openAccessibility = returning(actions::openAccessibilitySettings),
+                                    openUsageAccess = returning(actions::openUsageAccessSettings),
+                                    openNotificationAccess = returning(actions::openNotificationAccessSettings),
+                                    openAppDetails = returning(actions::openAppDetails)
                                 ),
                                 onRefresh = viewModel::refreshPermissions,
                                 onDone = {
@@ -342,11 +377,15 @@ class MainActivity : ComponentActivity() {
                     onOpenAppInfo = {
                         startSafely(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                .setData(Uri.fromParts("package", pkg, null))
+                                .setData(Uri.fromParts("package", pkg, null)),
+                            expectReturn = true
                         )
                     },
                     onUninstall = {
-                        startSafely(Intent(Intent.ACTION_DELETE).setData(Uri.fromParts("package", pkg, null)))
+                        startSafely(
+                            Intent(Intent.ACTION_DELETE).setData(Uri.fromParts("package", pkg, null)),
+                            expectReturn = true
+                        )
                     }
                 )
             }
@@ -412,8 +451,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startSafely(intent: Intent) {
+    /** Wraps an action that opens a system screen the user should return from to the same place. */
+    private fun returning(action: () -> Unit): () -> Unit = {
+        viewModel.expectReturn()
+        action()
+    }
+
+    private fun startSafely(intent: Intent, expectReturn: Boolean = false) {
         try {
+            if (expectReturn) viewModel.expectReturn()
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, "Немає застосунку для цієї дії", Toast.LENGTH_SHORT).show()

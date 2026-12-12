@@ -134,9 +134,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _navigation = MutableStateFlow<Screen?>(null)
     val navigation: StateFlow<Screen?> = _navigation.asStateFlow()
 
-    /** Changes every time Home is pressed: the pager scrolls back to the first page. */
+    /** Changes every time Home / Back is pressed on the launcher: the pager glides to the clock page. */
     private val _homeToken = MutableStateFlow(0)
     val homeToken: StateFlow<Int> = _homeToken.asStateFlow()
+
+    /**
+     * Changes every time the launcher comes back to the screen: MainActivity rebuilds the whole UI
+     * from scratch on the clock page. Nothing left half-animated or half-scrolled from before.
+     */
+    private val _resetToken = MutableStateFlow(0)
+    val resetToken: StateFlow<Int> = _resetToken.asStateFlow()
+
+    // true when WE sent the user to a system screen (permissions, app info) and expect them back
+    // exactly where they were, e.g. on the permissions list
+    private var expectingReturn = false
+    // survives rotation together with the ViewModel: tells a rotation apart from a real return
+    private var startedBefore = false
 
     /** Short texts shown as a Toast ("rule saved", "relaxation in 24 h"). */
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -155,6 +168,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onResume() {
+        // onStart (if there was one) has already used the flag. A dialog-style screen (uninstall,
+        // permission prompt) only pauses us without onStart: the flag must not linger after it.
+        expectingReturn = false
         checkDefaultLauncher()
         refreshPermissions()
         loadApps() // an app may have been installed or removed meanwhile
@@ -273,6 +289,31 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         onDelayCancelled()
         onBlockDismissed()
         _navigation.value = Screen.MAIN_PAGER
+        _homeToken.value++
+    }
+
+    /** Call right before opening a system settings page that should bring the user back here. */
+    fun expectReturn() {
+        expectingReturn = true
+    }
+
+    /**
+     * MainActivity.onStart. [firstStartOfActivity] = this Activity object starts for the first time
+     * (new launch, or re-created after rotation).
+     */
+    fun onLauncherStarted(firstStartOfActivity: Boolean) {
+        val isRotation = firstStartOfActivity && startedBefore
+        startedBefore = true
+        if (isRotation) return
+        if (expectingReturn) {
+            expectingReturn = false
+            return
+        }
+        _resetToken.value++
+    }
+
+    /** System Back on the launcher's main screen: never leave, just go to the clock page. */
+    fun onBackOnMainScreen() {
         _homeToken.value++
     }
 

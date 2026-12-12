@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.FocusGuardMobile" parent="android:Theme.Material.Light.NoActionBar" />
+    <!--
+        Dark window from the very first frame. The window background is what the system shows
+        before Compose has drawn anything (start, return from another app). With a light parent
+        theme that moment flashed grey/white; now it is the same OLED black as the UI.
+    -->
+    <style name="Theme.FocusGuardMobile" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

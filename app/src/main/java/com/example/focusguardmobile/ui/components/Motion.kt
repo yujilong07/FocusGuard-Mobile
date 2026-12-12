@@ -17,7 +17,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // Shared motion for the whole app. All animations here are one-shot and short:
 // nothing runs in an infinite loop, so the GPU sleeps when the screen is still (battery!).
@@ -27,12 +32,27 @@ import kotlinx.coroutines.delay
  * Fades the element in and lifts it up a little the first time it appears.
  * [index] staggers a group: 0 appears first, 1 a bit later, and so on.
  * Don't use it on long lazy lists: items re-entering after a scroll would replay it.
+ *
+ * Only animates when the screen is actually in front (RESUMED). If the element is composed while
+ * the launcher is hidden or just coming back, it starts fully visible: an animation started
+ * off-screen could be left half-way, with the UI stuck transparent (the "dark screen" bug).
  */
 fun Modifier.appear(index: Int = 0, offsetY: Dp = 16.dp): Modifier = composed {
-    val progress = remember { Animatable(0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val progress = remember {
+        Animatable(if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) 0f else 1f)
+    }
     LaunchedEffect(Unit) {
-        delay(index * 60L)
-        progress.animateTo(1f, tween(durationMillis = 450, easing = FastOutSlowInEasing))
+        if (progress.value < 1f) {
+            delay(index * 60L)
+            progress.animateTo(1f, tween(durationMillis = 450, easing = FastOutSlowInEasing))
+        }
+    }
+    // safety net: the moment the launcher is hidden, finish the animation instantly,
+    // so on return everything is already fully visible
+    val scope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        scope.launch { progress.snapTo(1f) }
     }
     val offsetPx = with(LocalDensity.current) { offsetY.toPx() }
     graphicsLayer {
