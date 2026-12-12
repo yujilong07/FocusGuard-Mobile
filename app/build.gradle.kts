@@ -37,6 +37,11 @@ android {
     }
 }
 
+// Room writes every DB version as JSON here (commit it to git)
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

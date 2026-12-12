@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -36,12 +37,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.focusguardmobile.data.local.entity.RuleEntity
+import com.example.focusguardmobile.domain.BlockReason
+import com.example.focusguardmobile.domain.TimeWindow
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.ui.theme.AccentGreen
 import com.example.focusguardmobile.ui.theme.OutlineDark
@@ -50,10 +54,11 @@ import com.example.focusguardmobile.ui.theme.TextSecondary
 
 @Composable
 fun BlockScreen(
-    app: AppInfo,
+    appLabel: String,
     rule: RuleEntity,
+    reason: BlockReason,
     replacementApp: AppInfo?,
-    onOpenReplacement: (AppInfo) -> Unit,
+    onOpenReplacement: () -> Unit,
     onBackHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -80,6 +85,13 @@ fun BlockScreen(
         })
     }
 
+    val window = TimeWindow.parse(rule.windowStart, rule.windowEnd)
+    val headline = when (reason) {
+        BlockReason.RULE -> "Заблоковано\nправилом"
+        BlockReason.OUTSIDE_WINDOW -> "Зараз поза\nвікном доступу"
+        BlockReason.LIMIT_REACHED -> "Ліміт на сьогодні\nвичерпано"
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -88,7 +100,7 @@ fun BlockScreen(
     ) {
         // 1. App name at the top
         Text(
-            text = app.label,
+            text = appLabel,
             fontSize = 20.sp,
             color = TextPrimary,
             maxLines = 1,
@@ -125,7 +137,7 @@ fun BlockScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         Text(
-            text = "Заблоковано\nправилом",
+            text = headline,
             fontSize = 34.sp,
             fontWeight = FontWeight.Light,
             textAlign = TextAlign.Center,
@@ -134,35 +146,26 @@ fun BlockScreen(
             modifier = Modifier.appear(index = 2)
         )
 
-        // 3. Access window, if the rule has one
-        if (rule.windowStart != null && rule.windowEnd != null) {
-            Spacer(modifier = Modifier.height(28.dp))
-            Row(
-                modifier = Modifier
-                    .appear(index = 3)
-                    .border(1.dp, OutlineDark, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Schedule,
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(20.dp)
+        // 3. When it opens again
+        when {
+            window != null -> {
+                Spacer(modifier = Modifier.height(28.dp))
+                InfoCard(
+                    icon = Icons.Outlined.Schedule,
+                    title = if (reason == BlockReason.LIMIT_REACHED) "Знову завтра о ${window.startText}"
+                    else "Відкриється о ${window.startText}",
+                    subtitle = "вікно доступу ${window.startText} – ${window.endText}",
+                    modifier = Modifier.appear(index = 3)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Відкриється о ${rule.windowStart}",
-                        fontSize = 15.sp,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "вікно доступу ${rule.windowStart} – ${rule.windowEnd}",
-                        fontSize = 13.sp,
-                        color = TextSecondary
-                    )
-                }
+            }
+            reason == BlockReason.LIMIT_REACHED -> {
+                Spacer(modifier = Modifier.height(28.dp))
+                InfoCard(
+                    icon = Icons.Outlined.HourglassBottom,
+                    title = "Знову доступно завтра",
+                    subtitle = "денний ліміт ${rule.dailyLimitMinutes ?: 0} хв",
+                    modifier = Modifier.appear(index = 3)
+                )
             }
         }
 
@@ -179,7 +182,7 @@ fun BlockScreen(
             )
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
-                onClick = { onOpenReplacement(replacementApp) },
+                onClick = onOpenReplacement,
                 shape = RoundedCornerShape(28.dp),
                 border = BorderStroke(1.dp, AccentGreen),
                 modifier = Modifier
@@ -223,6 +226,23 @@ fun BlockScreen(
                 fontSize = 16.sp,
                 color = TextSecondary
             )
+        }
+    }
+}
+
+@Composable
+private fun InfoCard(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .border(1.dp, OutlineDark, RoundedCornerShape(16.dp))
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Text(text = title, fontSize = 15.sp, color = TextPrimary)
+            Text(text = subtitle, fontSize = 13.sp, color = TextSecondary)
         }
     }
 }

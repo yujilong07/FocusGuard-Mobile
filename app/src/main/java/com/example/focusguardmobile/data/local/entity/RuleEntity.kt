@@ -15,10 +15,9 @@ data class RuleEntity (
     val packageName: String,
     val mode: RuleMode,
     val delaySeconds: Int,
-    val windowStart: String? = null,
-    val windowEnd: String? = null,
-    val replacementPackage: String? = null,
-    val pendingMode: RuleMode? = null,
-    val pendingEffectiveTime: Long? = null,
+    val windowStart: String? = null,        // "HH:mm", access window start (both or none)
+    val windowEnd: String? = null,          // "HH:mm", access window end
+    val replacementPackage: String? = null, // offered on the block screen
     val dailyLimitMinutes: Int? = null
 )
+// Relaxations waiting for 24 h live in a separate table: PendingRuleChange.

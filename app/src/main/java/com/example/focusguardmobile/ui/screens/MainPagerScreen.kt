@@ -25,7 +25,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import com.example.focusguardmobile.data.TodayStats
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,10 +55,17 @@ fun MainPagerScreen(
     onDialerClick: () -> Unit,
     isDefaultLauncher: Boolean,
     onSetDefaultLauncherClick: () -> Unit,
-    declinesToday: Int,
+    todayStats: TodayStats,
+    onStatsClick: () -> Unit,
+    homeToken: Int,
     modifier: Modifier = Modifier
 ) {
     val pagerState = rememberPagerState(initialPage = PAGE_HOME, pageCount = { PAGE_COUNT })
+
+    // Home button pressed while the launcher is open -> glide back to the first page
+    LaunchedEffect(homeToken) {
+        if (homeToken > 0) pagerState.animateScrollToPage(PAGE_HOME)
+    }
 
     // `modifier` (system bar insets) is applied ONCE here — children get a fresh Modifier,
     // otherwise the padding would be added twice.
@@ -81,9 +90,10 @@ fun MainPagerScreen(
                 .padding(horizontal = 24.dp)
             when (page) {
                 0 -> HomeScreen(
+                    stats = todayStats,
+                    onStatsClick = onStatsClick,
                     isDefaultLauncher = isDefaultLauncher,
                     onSetDefaultLauncherClick = onSetDefaultLauncherClick,
-                    declinesToday = declinesToday,
                     modifier = pageModifier
                 )
                 1 -> QuickAccessScreen(

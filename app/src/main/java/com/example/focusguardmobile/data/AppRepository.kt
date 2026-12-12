@@ -3,26 +3,31 @@ package com.example.focusguardmobile.data
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ChangedPackages
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontVariation
 import com.example.focusguardmobile.data.local.AppDatabase
-import com.example.focusguardmobile.data.local.dao.RuleDao
 import com.example.focusguardmobile.data.local.entity.AccessEvent
 import com.example.focusguardmobile.data.local.entity.AccessState
+import com.example.focusguardmobile.data.local.entity.DigestNotification
+import com.example.focusguardmobile.data.local.entity.PendingRuleChange
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.data.local.entity.PinnedAppEntity
 import com.example.focusguardmobile.data.local.entity.RuleEntity
 import com.example.focusguardmobile.data.local.entity.RecentAppEntity
 import com.example.focusguardmobile.data.local.entity.RuleMode
+import com.example.focusguardmobile.domain.RuleStrictness
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+
+/** Result of saving a rule: applied right away, or waiting 24 h because it is a relaxation. */
+sealed interface RuleChangeResult {
+    data object Applied : RuleChangeResult
+    data class Scheduled(val effectiveAt: Long) : RuleChangeResult
+}
 
 //class to access all apps in launcher
 
@@ -32,6 +37,9 @@ class AppRepository(private val context: Context){
     private val ruleDao = database.ruleDao()
     private val recentAppDao = database.recentAppDao()
     private val accessEventDao = database.accessEventDao()
+    private val pendingDao = database.pendingRuleChangeDao()
+    private val digestDao = database.digestDao()
+
     fun getInstalledApps(): List<AppInfo>{
         val packageManager = context.packageManager
         //creating request - searching for apps with icons
@@ -47,8 +55,18 @@ class AppRepository(private val context: Context){
             packageName = resolveInfo.activityInfo.packageName,
             icon = resolveInfo.loadIcon(packageManager)
         )}
-        return appList.filter {it.packageName != context.packageName}
+        return appList
+            .filter {it.packageName != context.packageName}
+            .distinctBy { it.packageName } // some apps have two launcher icons
             .sortedBy { it.label.lowercase() }
+    }
+
+    /** Human name of an app, also for apps that have no launcher icon. */
+    fun labelFor(packageName: String): String = try {
+        val pm = context.packageManager
+        pm.getApplicationInfo(packageName, 0).loadLabel(pm).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+        packageName
     }
 
     // Checks if FocusGuard is currently set as the default home launcher
@@ -115,21 +133,63 @@ class AppRepository(private val context: Context){
         return ruleDao.getRuleForPackage(packageName)
     }
 
-    suspend fun deleteRule(packageName: String) {
-        ruleDao.deleteRule(packageName)
+    // ---------- Rules with settings asymmetry ----------
+
+    fun getPendingChanges(): Flow<List<PendingRuleChange>> = pendingDao.getAll()
+
+    /**
+     * Stricter (or equal) -> saved at once, and any waiting relaxation is dropped.
+     * Looser -> stored as a pending change that becomes active in 24 h.
+     */
+    suspend fun requestRuleChange(newRule: RuleEntity): RuleChangeResult {
+        val current = ruleDao.getRuleForPackage(newRule.packageName)
+        return if (RuleStrictness.isStricterOrEqual(current, newRule)) {
+            ruleDao.upsertRule(newRule)
+            pendingDao.delete(newRule.packageName)
+            RuleChangeResult.Applied
+        } else {
+            val now = System.currentTimeMillis()
+            val effectiveAt = now + RuleStrictness.RELAX_DELAY_MILLIS
+            pendingDao.upsert(PendingRuleChange.update(newRule, now, effectiveAt))
+            RuleChangeResult.Scheduled(effectiveAt)
+        }
     }
 
-    suspend fun saveRule(rule: RuleEntity) {
-        ruleDao.upsertRule(rule)
+    /** Deleting a rule is always a relaxation -> scheduled. */
+    suspend fun requestRuleDeletion(packageName: String): RuleChangeResult {
+        val current = ruleDao.getRuleForPackage(packageName) ?: return RuleChangeResult.Applied
+        val now = System.currentTimeMillis()
+        val effectiveAt = now + RuleStrictness.RELAX_DELAY_MILLIS
+        pendingDao.upsert(PendingRuleChange.deletion(current, now, effectiveAt))
+        return RuleChangeResult.Scheduled(effectiveAt)
     }
+
+    suspend fun cancelPendingChange(packageName: String) {
+        pendingDao.delete(packageName)
+    }
+
+    /** Applies every relaxation whose 24 h have passed. Cheap: safe to call often. */
+    suspend fun applyDuePendingChanges() {
+        for (change in pendingDao.getDue(System.currentTimeMillis())) {
+            val rule = change.toRule()
+            if (rule == null) ruleDao.deleteRule(change.packageName) else ruleDao.upsertRule(rule)
+            pendingDao.delete(change.packageName)
+        }
+    }
+
+    // ---------- Journal ----------
 
     fun countDeclinesForDay() : Flow<Int>{
-        var declines = LocalDate.now()
+        val startOfDay = LocalDate.now()
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
-        return accessEventDao.getDeclinedOnDelay(declines)
+        return accessEventDao.getDeclinedOnDelay(startOfDay)
     }
+
+    fun eventsSince(since: Long): Flow<List<AccessEvent>> = accessEventDao.observeSince(since)
+
+    fun lastStrictOpen(): Flow<Long?> = accessEventDao.observeLastStrictOpen()
 
     suspend fun saveAccessEvent(
         packageName: String,
@@ -152,4 +212,26 @@ class AppRepository(private val context: Context){
         accessEventDao.insertAccessEvent(accEvent)
     }
 
+    // ---------- Notification digest ----------
+
+    fun pendingDigest(): Flow<List<DigestNotification>> = digestDao.observePending()
+
+    fun deliveredDigestSince(since: Long): Flow<List<DigestNotification>> = digestDao.observeDeliveredSince(since)
+
+    suspend fun saveDigestNotification(notification: DigestNotification) = digestDao.insert(notification)
+
+    suspend fun takePendingDigest(): List<DigestNotification> {
+        val pending = digestDao.getPending()
+        if (pending.isNotEmpty()) digestDao.markDelivered(pending.map { it.id })
+        // keep a week of history, older rows are useless
+        digestDao.deleteOlderThan(System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L)
+        return pending
+    }
+
+    /** When FocusGuard was installed: start of the streak if nothing was ever opened. */
+    fun installTime(): Long = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
+    } catch (_: PackageManager.NameNotFoundException) {
+        System.currentTimeMillis()
+    }
 }

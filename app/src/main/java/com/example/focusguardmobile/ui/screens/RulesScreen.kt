@@ -36,7 +36,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.focusguardmobile.data.local.entity.PendingRuleChange
 import com.example.focusguardmobile.data.local.entity.RuleEntity
+import androidx.compose.material.icons.outlined.Schedule
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.example.focusguardmobile.data.local.entity.RuleMode
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.ui.components.appear
@@ -56,6 +61,7 @@ import com.example.focusguardmobile.ui.theme.TextSecondary
 @Composable
 fun RulesScreen(
     rules: List<RuleEntity>,
+    pendingChanges: List<PendingRuleChange>,
     apps: List<AppInfo>,
     onBackClick: () -> Unit,
     onAddRuleClick: () -> Unit,
@@ -64,6 +70,7 @@ fun RulesScreen(
 ) {
     // for instant lookup of an app name by packageName
     val appMap = remember(apps) { apps.associateBy { it.packageName } }
+    val pendingMap = remember(pendingChanges) { pendingChanges.associateBy { it.packageName } }
 
     Column(
         modifier = modifier
@@ -119,6 +126,7 @@ fun RulesScreen(
                 RuleCard(
                     appName = appMap[rule.packageName]?.label ?: rule.packageName,
                     rule = rule,
+                    pending = pendingMap[rule.packageName],
                     onClick = { onRuleClick(rule) },
                     // appear: staggered entrance; animateItem: smooth add/remove/reorder
                     modifier = Modifier
@@ -162,6 +170,7 @@ fun RulesScreen(
 private fun RuleCard(
     appName: String,
     rule: RuleEntity,
+    pending: PendingRuleChange?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -215,6 +224,27 @@ private fun RuleCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (pending != null) {
+                val whenText = remember(pending.effectiveAt) {
+                    SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("uk")).format(Date(pending.effectiveAt))
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = AccentGreen,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = (if (pending.deleteRule) "видалення " else "послаблення ") + whenText,
+                        fontSize = 12.sp,
+                        color = AccentGreen,
+                        maxLines = 1
+                    )
+                }
+            }
         }
 
         Icon(

@@ -38,8 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.example.focusguardmobile.Screen
-import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.ui.components.appear
 import com.example.focusguardmobile.ui.theme.AccentGreen
 import com.example.focusguardmobile.ui.theme.OutlineDark
@@ -50,7 +48,7 @@ import java.util.Locale
 
 @Composable
 fun DelayScreen(
-    app: AppInfo,
+    appLabel: String,
     totalSeconds: Int,
     onTimerFinished: () -> Unit,
     elapsedMillis: () -> Long,
@@ -60,6 +58,8 @@ fun DelayScreen(
     // Системний жест "Назад" = відмова
     BackHandler { onCancel() }
 
+    // Екран зник (Home, інший застосунок, вимкнення екрана) = відмова.
+    // Поворот відсікається в MainActivity через isChangingConfigurations.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         onCancel()
     }
@@ -105,7 +105,7 @@ fun DelayScreen(
     ) {
         // 1. Top: app name
         Text(
-            text = app.label,
+            text = appLabel,
             fontSize = 20.sp,
             color = TextPrimary,
             maxLines = 1,

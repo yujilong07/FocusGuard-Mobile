@@ -12,6 +12,8 @@
 /captures
 .externalNativeBuild
 .cxx
+# Kotlin compiler daemon logs
+.kotlin/
 local.properties
 
 # Android Studio local state
