@@ -45,6 +45,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.rememberSaveable
 
 enum class Screen {
     MAIN_PAGER,
@@ -92,14 +93,16 @@ class MainActivity : ComponentActivity() {
                 val isDefaultLauncher by viewModel.isDefaultLauncher.collectAsStateWithLifecycle()
                 val pinnedApps by viewModel.pinnedApps.collectAsStateWithLifecycle()
                 val rules by viewModel.rules.collectAsStateWithLifecycle()
+                val declines by viewModel.declines.collectAsStateWithLifecycle()
                 val recentApps by viewModel.recentApps.collectAsStateWithLifecycle()
                 val restrictedPackages = remember(rules) { rules.map { it.packageName }.toSet() }
                 var appForRuleConfig by remember { mutableStateOf<AppInfo?>(null)}
                 val currentRuleForApp = rules.find { it.packageName == appForRuleConfig?.packageName}
-                var showAppPicker by remember { mutableStateOf(false) }
-                var currentScreen by remember { mutableStateOf(Screen.MAIN_PAGER) }
-                var interceptedApp by remember { mutableStateOf<AppInfo?>(null) }
-                var activeRule by remember { mutableStateOf<RuleEntity?>(null) }
+                var showAppPicker by rememberSaveable { mutableStateOf(false) }
+                var currentScreen by rememberSaveable { mutableStateOf(Screen.MAIN_PAGER) }
+                var interceptedPackage by rememberSaveable { mutableStateOf<String?>(null) }
+                val interceptedApp = apps.find { it.packageName == interceptedPackage }
+                val activeRule = rules.find { it.packageName == interceptedPackage }
 
                 BackHandler(enabled = currentScreen != Screen.MAIN_PAGER) {
                     currentScreen = Screen.MAIN_PAGER
@@ -123,14 +126,14 @@ class MainActivity : ComponentActivity() {
                                 pinnedApps = pinnedApps,
                                 recentApps = recentApps,
                                 restrictedPackages = restrictedPackages,
+                                declinesToday = declines,
                                 onAppCLick = { app ->
                                     val rule = rules.find { it.packageName == app.packageName }
                                     if (rule == null) {
                                         launchApp(app.packageName)
                                     } else {
                                         logEvent(app, rule, AccessState.ATTEMPTED)
-                                        interceptedApp = app
-                                        activeRule = rule
+                                        interceptedPackage = app.packageName
                                         when (rule.mode) {
                                             RuleMode.DELAY -> {
                                                 viewModel.startDelayTime()
@@ -235,7 +238,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onCancel = {
-                                        if (currentScreen == Screen.DELAY) {
+                                        if (currentScreen == Screen.DELAY && !isChangingConfigurations) {
                                             val timePassed = (viewModel.passedDelayTime() / 1000).toInt()
                                             logEvent(targetApp, rule, AccessState.DECLINED_ON_DELAY,waitedSeconds = timePassed)
                                             viewModel.finishDelay()

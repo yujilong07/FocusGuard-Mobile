@@ -44,7 +44,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             initialValue = emptyList()
         )
 
-
+    val declines: StateFlow<Int> = repository.countDeclinesForDay()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = 0
+        )
 
     val recentApps: StateFlow<List<AppInfo>> = repository.getRecentAppsFlow()
         .stateIn(

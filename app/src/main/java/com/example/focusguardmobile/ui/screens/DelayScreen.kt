@@ -36,6 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.focusguardmobile.Screen
 import com.example.focusguardmobile.model.AppInfo.AppInfo
 import com.example.focusguardmobile.ui.components.appear
 import com.example.focusguardmobile.ui.theme.AccentGreen
@@ -56,6 +59,10 @@ fun DelayScreen(
 ) {
     // Системний жест "Назад" = відмова
     BackHandler { onCancel() }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        onCancel()
+    }
 
     var secondsLeft  by remember { mutableIntStateOf(totalSeconds) }
 
@@ -159,7 +166,7 @@ fun DelayScreen(
 
         // 3. Bottom: quiet "Повернутись" button
         OutlinedButton(
-            onClick = onCancel,
+            onClick = {onCancel()},
             shape = RoundedCornerShape(28.dp),
             border = BorderStroke(1.dp, OutlineDark),
             modifier = Modifier

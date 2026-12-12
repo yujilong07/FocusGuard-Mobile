@@ -20,6 +20,8 @@ import com.example.focusguardmobile.data.local.entity.RecentAppEntity
 import com.example.focusguardmobile.data.local.entity.RuleMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 //class to access all apps in launcher
@@ -119,6 +121,14 @@ class AppRepository(private val context: Context){
 
     suspend fun saveRule(rule: RuleEntity) {
         ruleDao.upsertRule(rule)
+    }
+
+    fun countDeclinesForDay() : Flow<Int>{
+        var declines = LocalDate.now()
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        return accessEventDao.getDeclinedOnDelay(declines)
     }
 
     suspend fun saveAccessEvent(

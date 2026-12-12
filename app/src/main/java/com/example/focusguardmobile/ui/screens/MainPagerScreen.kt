@@ -53,6 +53,7 @@ fun MainPagerScreen(
     onDialerClick: () -> Unit,
     isDefaultLauncher: Boolean,
     onSetDefaultLauncherClick: () -> Unit,
+    declinesToday: Int,
     modifier: Modifier = Modifier
 ) {
     val pagerState = rememberPagerState(initialPage = PAGE_HOME, pageCount = { PAGE_COUNT })
@@ -82,6 +83,7 @@ fun MainPagerScreen(
                 0 -> HomeScreen(
                     isDefaultLauncher = isDefaultLauncher,
                     onSetDefaultLauncherClick = onSetDefaultLauncherClick,
+                    declinesToday = declinesToday,
                     modifier = pageModifier
                 )
                 1 -> QuickAccessScreen(

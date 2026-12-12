@@ -31,6 +31,7 @@ import com.example.focusguardmobile.ui.theme.TextSecondary
 fun HomeScreen(
     isDefaultLauncher: Boolean = true,
     onSetDefaultLauncherClick: () -> Unit = {},
+    declinesToday: Int,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -40,6 +41,8 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(40.dp))
 
         ClockBatteryRing(modifier = Modifier.appear(index = 0))
+
+        Text("Відмов сьогодні: ${declinesToday.toString()}")
 
         Spacer(modifier = Modifier.weight(1f))
 
