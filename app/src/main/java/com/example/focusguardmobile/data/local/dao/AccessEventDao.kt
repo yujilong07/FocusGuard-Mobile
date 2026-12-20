@@ -11,6 +11,18 @@ interface AccessEventDao{
     @Insert
     suspend fun insertAccessEvent(event: AccessEvent)
 
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertEvents(events: List<AccessEvent>)
+
+    @Query("SELECT * FROM access_events WHERE isSent = 0 ORDER BY time ASC")
+    suspend fun getUnsentEvents(): List<AccessEvent>
+
+    @Query("UPDATE access_events SET isSent = 1 WHERE id IN (:ids)")
+    suspend fun markEventsAsSent(ids: List<String>)
+
+    @Query("SELECT * FROM access_events ORDER BY time DESC")
+    suspend fun getAllEvents(): List<AccessEvent>
+
     @Query("SELECT COUNT(*) FROM access_events WHERE typeOfState = 'DECLINED_ON_DELAY' AND time >= :startOfDay")
     fun getDeclinedOnDelay(startOfDay: Long): Flow<Int>
 

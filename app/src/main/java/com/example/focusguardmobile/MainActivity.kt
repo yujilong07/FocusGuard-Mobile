@@ -58,6 +58,15 @@ import com.example.focusguardmobile.ui.screens.WeeklyReportScreen
 import com.example.focusguardmobile.ui.theme.FocusGuardMobileTheme
 import com.example.focusguardmobile.ui.viewmodel.Interception
 import com.example.focusguardmobile.ui.viewmodel.LauncherViewModel
+import androidx.lifecycle.lifecycleScope
+import com.example.focusguardmobile.data.backup.BackupRepository
+import com.example.focusguardmobile.data.sync.AccessSyncWorker
+import com.example.focusguardmobile.ui.components.UpdateDialog
+import com.example.focusguardmobile.ui.screens.AnalyticsScreen
+import com.example.focusguardmobile.update.AppUpdateManager
+import com.example.focusguardmobile.update.UpdateInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** What AnimatedContent shows: a normal screen, or the waiting/block screen over everything. */
 private sealed interface Destination {
@@ -121,6 +130,10 @@ class MainActivity : ComponentActivity() {
         )
         // after rotation the same intent comes again: it was already handled
         if (savedInstanceState == null) handleIntent(intent, fromNewIntent = false)
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            AccessSyncWorker.schedulePeriodicSync(this@MainActivity)
+        }
 
         setContent {
             FocusGuardMobileTheme {
@@ -229,6 +242,7 @@ class MainActivity : ComponentActivity() {
         var menuPackage by rememberSaveable { mutableStateOf<String?>(null) }
         var ruleConfigPackage by rememberSaveable { mutableStateOf<String?>(null) }
         var showAppPicker by rememberSaveable { mutableStateOf(false) }
+        var updateInfoState by remember { mutableStateOf<UpdateInfo?>(null) }
 
         // A launcher never closes itself. Without this, Back on the main screen "minimised" the app
         // with the system animation and Android immediately showed it again as the home screen.
@@ -289,9 +303,29 @@ class MainActivity : ComponentActivity() {
                             onBack = ::goBack,
                             onRules = { navigate(Screen.RULES) },
                             onReport = { navigate(Screen.REPORT) },
+                            onAnalytics = { navigate(Screen.ANALYTICS) },
                             onDigest = { navigate(Screen.DIGEST) },
                             onHidden = { navigate(Screen.HIDDEN_APPS) },
                             onPermissions = { navigate(Screen.PERMISSIONS) },
+                            onExportBackup = {
+                                lifecycleScope.launch {
+                                    val json = BackupRepository(this@MainActivity).exportBackupJson()
+                                    Toast.makeText(this@MainActivity, "Експортовано ${json.length} символів", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onImportBackup = {
+                                Toast.makeText(this@MainActivity, "Натисніть довго для вставки або вибору JSON", Toast.LENGTH_SHORT).show()
+                            },
+                            onCheckUpdates = {
+                                lifecycleScope.launch {
+                                    val info = AppUpdateManager(this@MainActivity).checkForUpdates()
+                                    if (info.hasUpdate) {
+                                        updateInfoState = info
+                                    } else {
+                                        Toast.makeText(this@MainActivity, "У вас встановлено найновішу версію", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
                             modifier = padded
                         )
 
@@ -309,6 +343,12 @@ class MainActivity : ComponentActivity() {
                             report = weeklyReport,
                             onBack = ::goBack,
                             onOpenPermissions = { navigate(Screen.PERMISSIONS) },
+                            modifier = padded
+                        )
+
+                        Screen.ANALYTICS -> AnalyticsScreen(
+                            report = weeklyReport,
+                            onBack = ::goBack,
                             modifier = padded
                         )
 
@@ -347,7 +387,8 @@ class MainActivity : ComponentActivity() {
                                     openAccessibility = returning(actions::openAccessibilitySettings),
                                     openUsageAccess = returning(actions::openUsageAccessSettings),
                                     openNotificationAccess = returning(actions::openNotificationAccessSettings),
-                                    openAppDetails = returning(actions::openAppDetails)
+                                    openAppDetails = returning(actions::openAppDetails),
+                                    openBatteryOptimization = returning(actions::openBatteryOptimizationSettings)
                                 ),
                                 onRefresh = viewModel::refreshPermissions,
                                 onDone = {
@@ -417,6 +458,14 @@ class MainActivity : ComponentActivity() {
                         showAppPicker = false
                         ruleConfigPackage = selectedApp?.packageName
                     }
+                )
+            }
+
+            // In-app update dialog
+            updateInfoState?.let { updateInfo ->
+                UpdateDialog(
+                    updateInfo = updateInfo,
+                    onDismiss = { updateInfoState = null }
                 )
             }
         }

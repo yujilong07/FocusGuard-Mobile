@@ -40,7 +40,15 @@ class AppRepository(private val context: Context){
     private val pendingDao = database.pendingRuleChangeDao()
     private val digestDao = database.digestDao()
 
-    fun getInstalledApps(): List<AppInfo>{
+    private var cachedApps: List<AppInfo>? = null
+    private var cacheTimestamp: Long = 0L
+    private val CACHE_TTL = 30_000L // 30 seconds
+
+    fun getInstalledApps(forceRefresh: Boolean = false): List<AppInfo>{
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && cachedApps != null && (now - cacheTimestamp < CACHE_TTL)) {
+            return cachedApps!!
+        }
         val packageManager = context.packageManager
         //creating request - searching for apps with icons
         val intent = Intent(Intent.ACTION_MAIN, null).apply {
@@ -55,10 +63,28 @@ class AppRepository(private val context: Context){
             packageName = resolveInfo.activityInfo.packageName,
             icon = resolveInfo.loadIcon(packageManager)
         )}
-        return appList
+        val result = appList
             .filter {it.packageName != context.packageName}
             .distinctBy { it.packageName } // some apps have two launcher icons
             .sortedBy { it.label.lowercase() }
+
+        cachedApps = result
+        cacheTimestamp = now
+        return result
+    }
+
+    fun getAppInfo(packageName: String): AppInfo? {
+        return getInstalledApps().find { it.packageName == packageName } ?: try {
+            val pm = context.packageManager
+            val appInfo = pm.getApplicationInfo(packageName, 0)
+            AppInfo(
+                label = appInfo.loadLabel(pm).toString(),
+                packageName = packageName,
+                icon = appInfo.loadIcon(pm)
+            )
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** Human name of an app, also for apps that have no launcher icon. */
@@ -99,11 +125,8 @@ class AppRepository(private val context: Context){
 
     //all pinned apps in normal way to read
     fun getPinnedAppsFlow(): Flow<List<AppInfo>> {
-        return pinnedAppDao.getPinnedApps().map(){pinnedEntities ->
-            //getting actual list of all installed apps
-            val allApps = getInstalledApps().associateBy{ it.packageName }
-            //for each closed package - find rigth AppInfo
-            pinnedEntities.mapNotNull { entity -> allApps[entity.packageName] }
+        return pinnedAppDao.getPinnedApps().map { pinnedEntities ->
+            pinnedEntities.mapNotNull { entity -> getAppInfo(entity.packageName) }
         }
     }
 
@@ -112,8 +135,7 @@ class AppRepository(private val context: Context){
     // Recently opened apps, newest first. Uninstalled apps are skipped.
     fun getRecentAppsFlow(limit: Int = 5): Flow<List<AppInfo>> {
         return recentAppDao.getRecentApps(limit).map { recentEntities ->
-            val allApps = getInstalledApps().associateBy { it.packageName }
-            recentEntities.mapNotNull { entity -> allApps[entity.packageName] }
+            recentEntities.mapNotNull { entity -> getAppInfo(entity.packageName) }
         }
     }
 

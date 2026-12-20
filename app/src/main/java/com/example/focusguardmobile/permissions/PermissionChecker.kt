@@ -17,7 +17,8 @@ data class PermissionState(
     val accessibility: Boolean = false,
     val usageAccess: Boolean = false,
     val notificationAccess: Boolean = false,
-    val postNotifications: Boolean = false
+    val postNotifications: Boolean = false,
+    val ignoringBatteryOptimizations: Boolean = false
 )
 
 /**
@@ -30,6 +31,7 @@ class PermissionChecker(context: Context) {
     private val appContext = context.applicationContext
     private val repository = AppRepository(appContext)
     private val usage = UsageRepository(appContext)
+    private val batteryHelper = BatteryOptimizationHelper(appContext)
 
     fun check(): PermissionState = PermissionState(
         isDefaultLauncher = repository.isDefaultLauncher(),
@@ -37,7 +39,8 @@ class PermissionChecker(context: Context) {
         usageAccess = usage.hasPermission(),
         notificationAccess = NotificationManagerCompat.getEnabledListenerPackages(appContext)
             .contains(appContext.packageName),
-        postNotifications = Notifications.canPost(appContext)
+        postNotifications = Notifications.canPost(appContext),
+        ignoringBatteryOptimizations = batteryHelper.isIgnoringBatteryOptimizations()
     )
 
     private fun isAccessibilityEnabled(): Boolean {
@@ -61,6 +64,8 @@ class PermissionChecker(context: Context) {
     }
 
     fun openNotificationAccessSettings() = open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+    fun openBatteryOptimizationSettings() = batteryHelper.requestIgnoreBatteryOptimizations()
 
     fun openAppDetails() = open(
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)

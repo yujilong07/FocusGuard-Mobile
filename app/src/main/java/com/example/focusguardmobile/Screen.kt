@@ -7,6 +7,7 @@ enum class Screen {
     SETTINGS,
     RULES,
     REPORT,
+    ANALYTICS,
     DIGEST,
     HIDDEN_APPS,
     PERMISSIONS

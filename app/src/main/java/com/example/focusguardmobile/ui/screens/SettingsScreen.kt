@@ -36,9 +36,13 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onRules: () -> Unit,
     onReport: () -> Unit,
+    onAnalytics: () -> Unit = {},
     onDigest: () -> Unit,
     onHidden: () -> Unit,
     onPermissions: () -> Unit,
+    onExportBackup: () -> Unit = {},
+    onImportBackup: () -> Unit = {},
+    onCheckUpdates: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val missing = listOf(
@@ -86,25 +90,51 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         SectionLabel("статистика")
         Spacer(modifier = Modifier.height(10.dp))
-        SettingsRow(
-            icon = Icons.Outlined.BarChart,
-            title = "Тижневий звіт",
-            subtitle = "Екранний час і відмови за 7 днів",
-            onClick = onReport,
-            modifier = Modifier.appear(index = 3)
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsRow(
+                icon = Icons.Outlined.BarChart,
+                title = "Тижневий звіт",
+                subtitle = "Екранний час і відмови за 7 днів",
+                onClick = onReport,
+                modifier = Modifier.appear(index = 3)
+            )
+            SettingsRow(
+                icon = Icons.Outlined.BarChart,
+                title = "Детальна аналітика",
+                subtitle = "Гістограми активності та показники відмов",
+                onClick = onAnalytics,
+                iconTint = AccentGreen,
+                modifier = Modifier.appear(index = 4)
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
-        SectionLabel("система")
+        SectionLabel("система та дані")
         Spacer(modifier = Modifier.height(10.dp))
-        SettingsRow(
-            icon = if (missing == 0) Icons.Outlined.Shield else Icons.Outlined.Home,
-            title = "Дозволи",
-            subtitle = if (missing == 0) "Усе налаштовано" else "Бракує: $missing",
-            iconTint = if (missing == 0) AccentGreen else WarningRed,
-            onClick = onPermissions,
-            modifier = Modifier.appear(index = 4)
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingsRow(
+                icon = if (missing == 0) Icons.Outlined.Shield else Icons.Outlined.Home,
+                title = "Дозволи",
+                subtitle = if (missing == 0) "Усе налаштовано" else "Бракує: $missing",
+                iconTint = if (missing == 0) AccentGreen else WarningRed,
+                onClick = onPermissions,
+                modifier = Modifier.appear(index = 5)
+            )
+            SettingsRow(
+                icon = Icons.Outlined.Shield,
+                title = "Резервне копіювання (JSON)",
+                subtitle = "Експорт та імпорт конфігурації",
+                onClick = onExportBackup,
+                modifier = Modifier.appear(index = 6)
+            )
+            SettingsRow(
+                icon = Icons.Outlined.Home,
+                title = "Перевірити оновлення",
+                subtitle = "Перевірка наявності нової версії",
+                onClick = onCheckUpdates,
+                modifier = Modifier.appear(index = 7)
+            )
+        }
         Spacer(modifier = Modifier.height(24.dp))
     }
 }

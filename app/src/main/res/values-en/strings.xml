@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">FocusGuard</string>
+    <string name="accessibility_service_label">FocusGuard: launch detection</string>
+    <string name="accessibility_service_description">FocusGuard only detects WHICH app was launched to present the wait or block screen according to your rules. Content is never read or transmitted.</string>
+    <string name="digest_service_label">FocusGuard: notification digest</string>
+
+    <string name="screen_home">Home</string>
+    <string name="screen_settings">Settings</string>
+    <string name="screen_rules">Rules</string>
+    <string name="screen_analytics">Analytics</string>
+    <string name="screen_digest">Digest</string>
+    <string name="screen_backup">Backup &amp; Restore</string>
+    <string name="screen_permissions">Permissions</string>
+
+    <string name="battery_optimization_title">Battery Optimization</string>
+    <string name="battery_optimization_desc">Disable battery restrictions for reliable background enforcement</string>
+    <string name="backup_export">Export Settings (JSON)</string>
+    <string name="backup_import">Import Settings (JSON)</string>
+    <string name="check_updates">Check for Updates</string>
+</resources>

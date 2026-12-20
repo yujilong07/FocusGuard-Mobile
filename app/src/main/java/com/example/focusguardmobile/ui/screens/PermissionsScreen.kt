@@ -53,7 +53,8 @@ data class PermissionActions(
     val openAccessibility: () -> Unit,
     val openUsageAccess: () -> Unit,
     val openNotificationAccess: () -> Unit,
-    val openAppDetails: () -> Unit
+    val openAppDetails: () -> Unit,
+    val openBatteryOptimization: () -> Unit = {}
 )
 
 /**
@@ -163,6 +164,14 @@ fun PermissionsScreen(
                     }
                 },
                 index = 6
+            )
+            PermissionRow(
+                icon = Icons.Outlined.BarChart,
+                title = "Оптимізація батареї",
+                description = "Вимкнути обмеження акумулятора для надійної роботи фонових служб",
+                granted = state.ignoringBatteryOptimizations,
+                onClick = actions.openBatteryOptimization,
+                index = 7
             )
         }
 

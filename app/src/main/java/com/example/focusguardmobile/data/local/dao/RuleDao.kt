@@ -12,6 +12,9 @@ interface RuleDao{
     @Query("SELECT * FROM rules")
     fun getAllRules(): Flow<List<RuleEntity>>
 
+    @Query("SELECT * FROM rules")
+    suspend fun getRulesList(): List<RuleEntity>
+
     @Query("SELECT * FROM rules WHERE packageName= :packageName")
     suspend fun getRuleForPackage(packageName: String) : RuleEntity?
 

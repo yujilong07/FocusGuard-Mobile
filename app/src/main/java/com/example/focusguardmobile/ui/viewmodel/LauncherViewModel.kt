@@ -161,38 +161,59 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val interception: StateFlow<Interception?> = _interception.asStateFlow()
 
     init {
-        loadApps()
-        checkDefaultLauncher()
-        refreshPermissions()
-        DigestScheduler.scheduleNext(application)
-    }
-
-    fun onResume() {
-        // onStart (if there was one) has already used the flag. A dialog-style screen (uninstall,
-        // permission prompt) only pauses us without onStart: the flag must not linger after it.
-        expectingReturn = false
-        checkDefaultLauncher()
-        refreshPermissions()
-        loadApps() // an app may have been installed or removed meanwhile
-        resumeTicks.value++
-    }
-
-    private fun loadApps(){
-        viewModelScope.launch(Dispatchers.IO){
-            _allApps.value = repository.getInstalledApps()
+        viewModelScope.launch(Dispatchers.IO) {
+            loadAppsInternal()
+            checkDefaultLauncherInternal()
+            refreshPermissionsInternal()
+            DigestScheduler.scheduleNext(getApplication())
         }
     }
 
-    fun checkDefaultLauncher(){
-        _isDefaultLauncher.value = repository.isDefaultLauncher()
+    fun onResume() {
+        expectingReturn = false
+        viewModelScope.launch(Dispatchers.IO) {
+            checkDefaultLauncherInternal()
+            refreshPermissionsInternal()
+            loadAppsInternal()
+        }
+        resumeTicks.value++
     }
 
-    fun openSetDefaultLauncherSettings(){
+    private suspend fun loadAppsInternal() {
+        val installed = repository.getInstalledApps()
+        withContext(Dispatchers.Main) {
+            _allApps.value = installed
+        }
+    }
+
+    private suspend fun checkDefaultLauncherInternal() {
+        val isDefault = repository.isDefaultLauncher()
+        withContext(Dispatchers.Main) {
+            _isDefaultLauncher.value = isDefault
+        }
+    }
+
+    private suspend fun refreshPermissionsInternal() {
+        val state = permissions.check()
+        withContext(Dispatchers.Main) {
+            _permissionState.value = state
+        }
+    }
+
+    private fun loadApps() {
+        viewModelScope.launch(Dispatchers.IO) { loadAppsInternal() }
+    }
+
+    fun checkDefaultLauncher() {
+        viewModelScope.launch(Dispatchers.IO) { checkDefaultLauncherInternal() }
+    }
+
+    fun openSetDefaultLauncherSettings() {
         repository.openSetDefaultLauncherSettings()
     }
 
     fun refreshPermissions() {
-        _permissionState.value = permissions.check()
+        viewModelScope.launch(Dispatchers.IO) { refreshPermissionsInternal() }
     }
 
     val permissionActions: PermissionChecker get() = permissions

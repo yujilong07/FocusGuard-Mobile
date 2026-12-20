@@ -1,6 +1,20 @@
 <resources>
-    <string name="app_name">FocusGuardMobile</string>
+    <string name="app_name">FocusGuard</string>
     <string name="accessibility_service_label">FocusGuard: виявлення запуску</string>
     <string name="accessibility_service_description">FocusGuard бачить лише те, ЯКИЙ застосунок відкрився, щоб показати екран очікування або блокування для застосунків з вашими правилами. Вміст екрана не читається і нікуди не передається.</string>
     <string name="digest_service_label">FocusGuard: дайджест сповіщень</string>
+
+    <string name="screen_home">Головна</string>
+    <string name="screen_settings">Налаштування</string>
+    <string name="screen_rules">Правила</string>
+    <string name="screen_analytics">Аналітика</string>
+    <string name="screen_digest">Дайджест</string>
+    <string name="screen_backup">Резервне копіювання</string>
+    <string name="screen_permissions">Дозволи</string>
+
+    <string name="battery_optimization_title">Оптимізація батареї</string>
+    <string name="battery_optimization_desc">Вимкніть обмеження акумулятора для стабільної роботи у фоні</string>
+    <string name="backup_export">Експорт налаштувань (JSON)</string>
+    <string name="backup_import">Імпорт налаштувань (JSON)</string>
+    <string name="check_updates">Перевірити оновлення</string>
 </resources>
